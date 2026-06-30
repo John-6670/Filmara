@@ -1,0 +1,31 @@
+import 'package:go_router/go_router.dart';
+
+import '../../presentation/screens/home/home_screen.dart';
+import '../../presentation/screens/search/search_screen.dart';
+import '../../presentation/screens/details/movie_detail_screen.dart';
+
+final GoRouter appRouter = GoRouter(
+  initialLocation: '/',
+  debugLogDiagnostics: true,
+  routes: [
+    GoRoute(
+      path: '/',
+      name: 'home',
+      builder: (context, state) => const HomeScreen(),
+    ),
+    GoRoute(
+      path: '/search',
+      name: 'search',
+      builder: (context, state) => const SearchScreen(),
+    ),
+    GoRoute(
+      path: '/detail',
+      name: 'movie-detail',
+      builder: (context, state) {
+        final url = state.uri.queryParameters['url'] ?? '';
+        final title = state.uri.queryParameters['title'] ?? 'Movie';
+        return MovieDetailScreen(movieUrl: url, title: title);
+      },
+    ),
+  ],
+);
