@@ -77,6 +77,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   },
                 ),
               ),
+              SizedBox(
+                height: 330,
+              ),
+              Row(
+                children: [
+                  SizedBox(width: 330),
+                  FloatingActionButton(
+                    onPressed: () {context.pushNamed('search');},
+                    child: const Icon(Icons.search),
+                  )
+                ],
+              )
+
             ],
           ),
         ),
