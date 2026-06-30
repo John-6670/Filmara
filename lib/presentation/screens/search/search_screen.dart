@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../data/repositories/movie_repository_impl.dart';
-import '../../../data/models/movie.dart';
+import '../../../data/repositories/media_repository_impl.dart';
+import '../../../data/models/media.dart';
 import '../../widgets/home/movie_card.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -14,10 +14,10 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
-  List<Movie> results = [];
+  List<Media> results = [];
   bool isLoading = false;
 
-  final repo = MovieRepositoryImpl();
+  final repo = MediaRepositoryImpl();
 
   void _search(String query) async {
     if (query.isEmpty) {
@@ -25,7 +25,7 @@ class _SearchScreenState extends State<SearchScreen> {
       return;
     }
     setState(() => isLoading = true);
-    final data = await repo.searchMovies(query);
+    final data = await repo.searchMedia(query);
     setState(() {
       results = data;
       isLoading = false;

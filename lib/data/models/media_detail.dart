@@ -1,0 +1,35 @@
+import 'media.dart';
+
+class MediaDetail extends Media {
+  final String? synopsis;
+  final List<String> cast;
+  final List<String> comments;
+  final List<DownloadLink> downloadLinks;
+
+  MediaDetail({
+    required super.title,
+    super.posterUrl,
+    super.backdropUrl,
+    super.year,
+    super.rating,
+    super.genres,
+    super.time,
+    super.country,
+    super.subtitle,
+    super.doubled,
+    required super.url,
+    required super.type,
+    this.synopsis,
+    this.cast = const [],
+    this.comments = const [],
+    this.downloadLinks = const [],
+  });
+}
+
+class DownloadLink {
+  final String type;
+  final String quality;
+  final String url;
+
+  DownloadLink({required this.type, required this.quality, required this.url});
+}

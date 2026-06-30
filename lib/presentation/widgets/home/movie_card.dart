@@ -1,9 +1,10 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../../data/models/movie.dart';
+
+import '../../../data/models/media.dart';
 
 class MovieCard extends StatelessWidget {
-  final Movie movie;
+  final Media movie;
   final VoidCallback onTap;
 
   const MovieCard({

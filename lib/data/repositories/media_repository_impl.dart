@@ -1,11 +1,11 @@
-import 'movie_repository.dart';
-import '../models/movie.dart';
-import '../models/movie_detail.dart';
+import 'media_repository.dart';
+import '../models/media.dart';
+import '../models/media_detail.dart';
 
-class MovieRepositoryImpl implements MovieRepository {
+class MediaRepositoryImpl implements MediaRepository {
   // Mock Data for First Version
-  final List<Movie> _mockMovies = [
-    Movie(
+  final List<Media> _mockMovies = [
+    Media(
       title: 'Dune: Part Two',
       posterUrl: 'https://intocdn.top/wp-content/uploads/2024/05/1pdfLvkbY9ohJlCjQH2CZjjYVvJ-360x480.jpg',
       year: '1402',
@@ -16,40 +16,43 @@ class MovieRepositoryImpl implements MovieRepository {
       country: 'United States',
       doubled: true,
       subtitle: true,
-      backdropUrl: 'https://intocdn.top/wp-content/uploads/2024/05/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg'
+      backdropUrl: 'https://intocdn.top/wp-content/uploads/2024/05/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg',
+      type: 'unknown'
     ),
-    Movie(
+    Media(
       title: 'House of the Dragon S02',
       posterUrl: 'https://picsum.photos/id/201/300/400',
       year: '2024',
       rating: '8.9',
       genres: ['Drama', 'Fantasy'],
       url: 'https://f2mx.top/series/hod',
+      type: 'unknown'
     ),
-    Movie(
+    Media(
       title: 'The Fall Guy',
       posterUrl: 'https://picsum.photos/id/237/300/400',
       year: '2024',
       rating: '7.3',
       genres: ['Action', 'Comedy'],
       url: '',
+      type: 'unknown'
     ),
   ];
 
   @override
-  Future<List<Movie>> getNewestMovies() async {
+  Future<List<Media>> getNewestMedia() async {
     await Future.delayed(const Duration(milliseconds: 800)); // simulate network
     return _mockMovies;
   }
 
   @override
-  Future<List<Movie>> getPopularMovies() async {
+  Future<List<Media>> getPopularMedia() async {
     await Future.delayed(const Duration(milliseconds: 600));
     return _mockMovies.reversed.toList();
   }
 
   @override
-  Future<List<Movie>> searchMovies(String query) async {
+  Future<List<Media>> searchMedia(String query) async {
     await Future.delayed(const Duration(milliseconds: 500));
     return _mockMovies
         .where((movie) => movie.title.toLowerCase().contains(query.toLowerCase()))
@@ -57,10 +60,10 @@ class MovieRepositoryImpl implements MovieRepository {
   }
 
   @override
-  Future<MovieDetail> getMovieDetail(String url) async {
+  Future<MediaDetail> getMediaDetail(String url) async {
     await Future.delayed(const Duration(milliseconds: 700));
 
-    return MovieDetail(
+    return MediaDetail(
       title: 'Dune: Part Two',
       posterUrl: 'https://intocdn.top/wp-content/uploads/2024/05/1pdfLvkbY9ohJlCjQH2CZjjYVvJ-360x480.jpg',
       year: '1402',
@@ -76,9 +79,10 @@ class MovieRepositoryImpl implements MovieRepository {
       cast: ['Timothée Chalamet', 'Zendaya', 'Rebecca Ferguson'],
       comments: ['Best movie ever!', 'Visuals are insane'],
       downloadLinks: [
-        DownloadLink(type: 'subtitle', quality: '1080p', url: 'https://ymnyrfzzs84wqjrdxmmh85rn.abrtech.top/rD7g/Film/2024/Dune.Part.Two.2024.1080p.WEB-DL.YIFY.Farsi.Subbed.Film2Media.mkv', size: '2.8 GB'),
-        DownloadLink(type: 'subtitle', quality: '720p', url: 'https://ymnyrfzzs84wqjrdxmmh85rn.abrtech.top/rD7g/Film/2024/Dune.Part.Two.2024.720p.WEB-DL.YIFY.Farsi.Subbed.Film2Media.mkv', size: '1.5 GB'),
+        DownloadLink(type: 'subtitle', quality: '1080p', url: 'https://ymnyrfzzs84wqjrdxmmh85rn.abrtech.top/rD7g/Film/2024/Dune.Part.Two.2024.1080p.WEB-DL.YIFY.Farsi.Subbed.Film2Media.mkv'),
+        DownloadLink(type: 'subtitle', quality: '720p', url: 'https://ymnyrfzzs84wqjrdxmmh85rn.abrtech.top/rD7g/Film/2024/Dune.Part.Two.2024.720p.WEB-DL.YIFY.Farsi.Subbed.Film2Media.mkv'),
       ],
+      type: 'unknown'
     );
   }
 }

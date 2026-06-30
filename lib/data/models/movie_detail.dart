@@ -1,11 +1,6 @@
-import 'movie.dart';
+import 'media_detail.dart';
 
-class MovieDetail extends Movie {
-  final String? synopsis;
-  final List<String> cast;
-  final List<String> comments;
-  final List<DownloadLink> downloadLinks;
-
+class MovieDetail extends MediaDetail {
   MovieDetail({
     required super.title,
     super.posterUrl,
@@ -13,23 +8,14 @@ class MovieDetail extends Movie {
     super.year,
     super.rating,
     super.genres,
-    super.country,
     super.time,
+    super.country,
     super.subtitle,
     super.doubled,
     required super.url,
-    this.synopsis,
-    this.cast = const [],
-    this.comments = const [],
-    this.downloadLinks = const [],
-  });
-}
-
-class DownloadLink {
-  final String type;
-  final String quality;
-  final String url;
-  final String? size;
-
-  DownloadLink({required this.type, required this.quality, required this.url, this.size});
+    super.synopsis,
+    super.cast,
+    super.comments,
+    super.downloadLinks,
+  }) : super(type: 'movie');
 }

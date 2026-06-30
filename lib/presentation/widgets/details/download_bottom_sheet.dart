@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../data/models/movie_detail.dart';
+import '../../../data/models/media_detail.dart';
 
 class DownloadBottomSheet extends StatelessWidget {
-  final MovieDetail detail;
+  final MediaDetail detail;
 
   const DownloadBottomSheet({super.key, required this.detail});
 
@@ -20,7 +20,7 @@ class DownloadBottomSheet extends StatelessWidget {
           const Text('کیفیت', style: TextStyle(fontSize: 16, color: Colors.grey)),
           const SizedBox(height: 10),
           ...detail.downloadLinks.map((link) => ListTile(
-            title: Text('${link.quality} - ${link.size}'),
+            title: Text(link.quality),
             subtitle: Text(link.type == 'subtitle' ? 'با زیرنویس' : 'دوبله'),
             trailing: ElevatedButton(
               onPressed: () {

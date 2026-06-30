@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../data/repositories/movie_repository_impl.dart';
-import '../../../data/models/movie.dart';
+import '../../../data/repositories/media_repository.dart';
+import '../../../data/repositories/media_repository_impl.dart';
+import '../../../data/models/media.dart';
 import '../../widgets/home/movie_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -13,20 +14,20 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late final MovieRepositoryImpl repository;
-  List<Movie> newestMovies = [];
+  late final MediaRepository repository;
+  List<Media> newestMovies = [];
   bool isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    repository = MovieRepositoryImpl();
+    repository = MediaRepositoryImpl();
     _loadData();
   }
 
   Future<void> _loadData() async {
     setState(() => isLoading = true);
-    final movies = await repository.getNewestMovies();
+    final movies = await repository.getNewestMedia();
     setState(() {
       newestMovies = movies;
       isLoading = false;
@@ -89,7 +90,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   )
                 ],
               )
-
             ],
           ),
         ),

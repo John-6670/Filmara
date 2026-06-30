@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../data/models/movie_detail.dart';
-import '../../../data/repositories/movie_repository_impl.dart';
+import '../../../data/models/media_detail.dart';
+import '../../../data/repositories/media_repository_impl.dart';
 import '../../widgets/details/detail_backdrop.dart';
 import '../../widgets/details/detail_info_row.dart';
 import '../../widgets/details/detail_action_buttons.dart';
@@ -24,7 +24,7 @@ class MovieDetailScreen extends StatefulWidget {
 }
 
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
-  MovieDetail? detail;
+  MediaDetail? detail;
   bool isLoading = true;
 
   @override
@@ -34,8 +34,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   Future<void> _loadDetail() async {
-    final repo = MovieRepositoryImpl();
-    final data = await repo.getMovieDetail(widget.movieUrl);
+    final repo = MediaRepositoryImpl();
+    final data = await repo.getMediaDetail(widget.movieUrl);
     setState(() {
       detail = data;
       isLoading = false;
@@ -61,19 +61,19 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    final movie = detail!;
+    final media = detail!;
 
     return Scaffold(
       body: CustomScrollView(
         slivers: [
-          DetailBackdrop(movie: movie),
+          DetailBackdrop(movie: media),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DetailInfoRow(movie: movie),
+                  DetailInfoRow(movie: media),
                   const SizedBox(height: 24),
                   DetailActionButtons(
                     onPlayPressed: () {
@@ -84,9 +84,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     onDownloadPressed: _showDownloadDialog,
                   ),
                   const SizedBox(height: 28),
-                  DetailDescription(movie: movie),
+                  DetailDescription(synopsis: media.synopsis),
                   const SizedBox(height: 28),
-                  DetailCast(movie: movie),
+                  DetailCast(cast: media.cast),
                 ],
               ),
             ),

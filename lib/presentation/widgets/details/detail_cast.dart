@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../../../data/models/movie_detail.dart';
 
 class DetailCast extends StatelessWidget {
-  final MovieDetail movie;
+  final List<String> cast;
 
-  const DetailCast({super.key, required this.movie});
+  const DetailCast({super.key, required this.cast});
 
   @override
   Widget build(BuildContext context) {
@@ -17,7 +16,7 @@ class DetailCast extends StatelessWidget {
           height: 130,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
-            itemCount: movie.cast.length,
+            itemCount: cast.length,
             itemBuilder: (context, index) {
               return Padding(
                 padding: const EdgeInsets.only(right: 16),
@@ -32,7 +31,7 @@ class DetailCast extends StatelessWidget {
                     SizedBox(
                       width: 80,
                       child: Text(
-                        movie.cast[index],
+                        cast[index],
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,

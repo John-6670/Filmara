@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import '../../../../data/models/movie_detail.dart';
 
 class DetailDescription extends StatelessWidget {
-  final MovieDetail movie;
+  final String? synopsis;
 
-  const DetailDescription({super.key, required this.movie});
+  const DetailDescription({super.key, required this.synopsis});
 
   @override
   Widget build(BuildContext context) {
@@ -14,7 +14,7 @@ class DetailDescription extends StatelessWidget {
         const Text('داستان', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
         const SizedBox(height: 10),
         Text(
-          movie.synopsis ?? '',
+          synopsis ?? '',
           style: TextStyle(fontSize: 16, height: 1.7, color: Colors.grey[300]),
         ),
       ],
