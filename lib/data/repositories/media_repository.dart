@@ -1,12 +1,11 @@
-import '../models/media.dart';
-import '../models/media_detail.dart';
+import '../models/media/media.dart';
+import '../models/media/media_detail.dart';
+import '../models/home/home_data.dart';
 
 abstract class MediaRepository {
-  Future<List<Media>> getNewestMedia();
-
-  Future<List<Media>> getPopularMedia();
-
-  Future<List<Media>> searchMedia(String query);
+  Future<HomeData> getHome();
 
   Future<MediaDetail> getMediaDetail(String url);
+
+  Future<List<Media>> searchMedia(String query);
 }

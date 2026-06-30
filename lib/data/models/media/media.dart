@@ -12,7 +12,6 @@ class Media {
   final String url;
   final String type; // 'movie' or 'series'
 
-
   Media({
     required this.title,
     this.posterUrl,
@@ -25,6 +24,6 @@ class Media {
     this.subtitle,
     this.doubled,
     required this.url,
-    required this.type,
+    this.type = 'unknown',
   });
 }

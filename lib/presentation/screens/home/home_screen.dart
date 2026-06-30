@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../../../data/repositories/media_repository.dart';
-import '../../../data/repositories/media_repository_impl.dart';
-import '../../../data/models/media.dart';
+import '../../../providers/home_provider.dart';
 import '../../widgets/home/movie_card.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -14,23 +13,12 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late final MediaRepository repository;
-  List<Media> newestMovies = [];
-  bool isLoading = true;
-
   @override
   void initState() {
     super.initState();
-    repository = MediaRepositoryImpl();
-    _loadData();
-  }
 
-  Future<void> _loadData() async {
-    setState(() => isLoading = true);
-    final movies = await repository.getNewestMedia();
-    setState(() {
-      newestMovies = movies;
-      isLoading = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<HomeProvider>().loadHome();
     });
   }
 
@@ -46,53 +34,117 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _loadData,
-        child: isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Newest movies',
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                ),
-              ),
-              SizedBox(
-                height: 310,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: newestMovies.length,
-                  itemBuilder: (context, index) {
-                    final movie = newestMovies[index];
-                    return MovieCard(
-                      movie: movie,
-                      onTap: () => context.push(
-                        '/detail?url=${Uri.encodeComponent(movie.url)}&title=${Uri.encodeComponent(movie.title)}',
-                      ),
-                    );
-                  },
-                ),
-              ),
-              SizedBox(
-                height: 330,
-              ),
-              Row(
+      body: Consumer<HomeProvider>(
+        builder: (context, provider, child) {
+
+          if (provider.isLoading) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (provider.error != null) {
+            return Center(
+              child: Text(provider.error!),
+            );
+          }
+
+          if (provider.homeData == null) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          final home = provider.homeData!;
+
+          return RefreshIndicator(
+            onRefresh: provider.refresh,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SizedBox(width: 330),
-                  FloatingActionButton(
-                    onPressed: () {context.pushNamed('search');},
-                    child: const Icon(Icons.search),
-                  )
+                  const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'Featured',
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+
+                  SizedBox(
+                    height: 310,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      itemCount: home.featured.length,
+                      itemBuilder: (context, index) {
+                        final media = home.featured[index];
+
+                        return MovieCard(
+                          movie: media,
+                          onTap: () => context.push(
+                            '/detail?url=${Uri.encodeComponent(media.url)}'
+                                '&title=${Uri.encodeComponent(media.title)}',
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  ...home.sections.map(
+                        (section) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          child: Text(
+                            section.title,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+
+                        SizedBox(
+                          height: 310,
+                          child: ListView.builder(
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                            ),
+                            itemCount: section.items.length,
+                            itemBuilder: (context, index) {
+                              final media = section.items[index];
+
+                              return MovieCard(
+                                movie: media,
+                                onTap: () => context.push(
+                                  '/detail?url=${Uri.encodeComponent(media.url)}'
+                                      '&title=${Uri.encodeComponent(media.title)}',
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+                      ],
+                    ),
+                  ),
                 ],
-              )
-            ],
-          ),
-        ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

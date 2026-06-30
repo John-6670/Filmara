@@ -1,7 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
-import '../../../data/models/media_detail.dart';
+import '../../../data/models/media/media_detail.dart';
 
 class DetailBackdrop extends StatelessWidget {
   final MediaDetail movie;

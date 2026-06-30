@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 
-import '../../../data/repositories/media_repository_impl.dart';
-import '../../../data/models/media.dart';
+import '../../../providers/search_provider.dart';
 import '../../widgets/home/movie_card.dart';
 
 class SearchScreen extends StatefulWidget {
@@ -14,22 +14,10 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _controller = TextEditingController();
-  List<Media> results = [];
-  bool isLoading = false;
 
-  final repo = MediaRepositoryImpl();
-
-  void _search(String query) async {
-    if (query.isEmpty) {
-      setState(() => results = []);
-      return;
-    }
-    setState(() => isLoading = true);
-    final data = await repo.searchMedia(query);
-    setState(() {
-      results = data;
-      isLoading = false;
-    });
+  void _search(String query) {
+    context.read<SearchProvider>()
+        .search(query);
   }
 
   @override
@@ -46,38 +34,60 @@ class _SearchScreenState extends State<SearchScreen> {
           onChanged: _search,
         ),
       ),
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : results.isEmpty
-          ? const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.search, size: 80, color: Colors.grey),
-            SizedBox(height: 16),
-            Text(
-              'جستجو کنید...',
-              style: TextStyle(fontSize: 18, color: Colors.grey),
+      body: Consumer<SearchProvider>(
+        builder: (context, provider, child) {
+
+          if (provider.isLoading) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (provider.results.isEmpty) {
+            return const Center(
+              child: Column(
+                mainAxisAlignment:
+                MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.search,
+                    size: 80,
+                    color: Colors.grey,
+                  ),
+                  SizedBox(height: 16),
+                  Text(
+                    'جستجو کنید...',
+                    style: TextStyle(
+                      fontSize: 18,
+                      color: Colors.grey,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return GridView.builder(
+            padding: const EdgeInsets.all(12),
+            gridDelegate:
+            const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              childAspectRatio: 0.6,
+              crossAxisSpacing: 14,
+              mainAxisSpacing: 16,
             ),
-          ],
-        ),
-      )
-          : GridView.builder(
-        padding: const EdgeInsets.all(12),
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          childAspectRatio: 0.6,
-          crossAxisSpacing: 14,
-          mainAxisSpacing: 16,
-        ),
-        itemCount: results.length,
-        itemBuilder: (context, index) {
-          final movie = results[index];
-          return MovieCard(
-            movie: movie,
-            onTap: () => context.push(
-              '/detail?url=${Uri.encodeComponent(movie.url)}&title=${Uri.encodeComponent(movie.title)}',
-            ),
+            itemCount: provider.results.length,
+            itemBuilder: (context, index) {
+              final media = provider.results[index];
+
+              return MovieCard(
+                movie: media,
+                onTap: () => context.push(
+                  '/detail?url=${Uri.encodeComponent(media.url)}'
+                      '&title=${Uri.encodeComponent(media.title)}',
+                ),
+              );
+            },
           );
         },
       ),

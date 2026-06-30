@@ -18,11 +18,11 @@ class MediaDetail extends Media {
     super.subtitle,
     super.doubled,
     required super.url,
-    required super.type,
     this.synopsis,
     this.cast = const [],
     this.comments = const [],
     this.downloadLinks = const [],
+    super.type = 'unknown'
   });
 }
 

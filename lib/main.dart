@@ -1,10 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import 'core/routes/app_router.dart';
 import 'core/theme/app_theme.dart';
-// import 'providers/app_providers.dart';
+import 'core/services/cache_service.dart';
+import 'providers/app_providers.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await CacheService().init();
+
   runApp(const MyApp());
 }
 
@@ -13,11 +19,14 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      title: 'Filmara',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.darkTheme,
-      routerConfig: appRouter,
+    return MultiProvider(
+      providers: appProviders,
+      child: MaterialApp.router(
+        title: 'Filmara',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.darkTheme,
+        routerConfig: appRouter,
+      ),
     );
   }
 }

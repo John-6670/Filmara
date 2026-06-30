@@ -1,60 +1,47 @@
 import 'media_repository.dart';
-import '../models/media.dart';
-import '../models/media_detail.dart';
+import '../models/media/media.dart';
+import '../models/media/media_detail.dart';
+import '../models/home/home_data.dart';
+import '../../core/services/scraper_service.dart';
+import '../../core/services/cache_service.dart';
+import '../../core/services/home_scraper.dart';
 
 class MediaRepositoryImpl implements MediaRepository {
-  // Mock Data for First Version
-  final List<Media> _mockMovies = [
-    Media(
-      title: 'Dune: Part Two',
-      posterUrl: 'https://intocdn.top/wp-content/uploads/2024/05/1pdfLvkbY9ohJlCjQH2CZjjYVvJ-360x480.jpg',
-      year: '1402',
-      rating: '8.5',
-      genres: ['Sci-Fi', 'Adventure', 'Action', 'Drama'],
-      url: 'https://www.f2mx.top/14206/dune-part-two-2023/',
-      time: 166,
-      country: 'United States',
-      doubled: true,
-      subtitle: true,
-      backdropUrl: 'https://intocdn.top/wp-content/uploads/2024/05/xOMo8BRK7PfcJv9JCnx7s5hj0PX.jpg',
-      type: 'unknown'
-    ),
-    Media(
-      title: 'House of the Dragon S02',
-      posterUrl: 'https://picsum.photos/id/201/300/400',
-      year: '2024',
-      rating: '8.9',
-      genres: ['Drama', 'Fantasy'],
-      url: 'https://f2mx.top/series/hod',
-      type: 'unknown'
-    ),
-    Media(
-      title: 'The Fall Guy',
-      posterUrl: 'https://picsum.photos/id/237/300/400',
-      year: '2024',
-      rating: '7.3',
-      genres: ['Action', 'Comedy'],
-      url: '',
-      type: 'unknown'
-    ),
-  ];
+  final ScraperService scraper;
+  final CacheService cache;
+  final HomeScraper parser;
+
+  MediaRepositoryImpl({
+    required this.scraper,
+    required this.cache,
+    required this.parser
+  });
 
   @override
-  Future<List<Media>> getNewestMedia() async {
-    await Future.delayed(const Duration(milliseconds: 800)); // simulate network
-    return _mockMovies;
-  }
+  Future<HomeData> getHome() async {
+    String html;
 
-  @override
-  Future<List<Media>> getPopularMedia() async {
-    await Future.delayed(const Duration(milliseconds: 600));
-    return _mockMovies.reversed.toList();
+    if (cache.isHomeCacheValid()) {
+      html = cache.getCachedHome()!;
+    } else {
+      html = await scraper.fetchHtml(
+        'https://www.f2mx.top',
+      );
+
+      await cache.cacheHome(html);
+    }
+
+    return HomeData(
+      featured: parser.parseFeatured(html),
+      sections: parser.parseSections(html),
+    );
   }
 
   @override
   Future<List<Media>> searchMedia(String query) async {
     await Future.delayed(const Duration(milliseconds: 500));
-    return _mockMovies
+    final data = await getHome();
+    return data.featured
         .where((movie) => movie.title.toLowerCase().contains(query.toLowerCase()))
         .toList();
   }
@@ -81,8 +68,7 @@ class MediaRepositoryImpl implements MediaRepository {
       downloadLinks: [
         DownloadLink(type: 'subtitle', quality: '1080p', url: 'https://ymnyrfzzs84wqjrdxmmh85rn.abrtech.top/rD7g/Film/2024/Dune.Part.Two.2024.1080p.WEB-DL.YIFY.Farsi.Subbed.Film2Media.mkv'),
         DownloadLink(type: 'subtitle', quality: '720p', url: 'https://ymnyrfzzs84wqjrdxmmh85rn.abrtech.top/rD7g/Film/2024/Dune.Part.Two.2024.720p.WEB-DL.YIFY.Farsi.Subbed.Film2Media.mkv'),
-      ],
-      type: 'unknown'
+      ]
     );
   }
 }

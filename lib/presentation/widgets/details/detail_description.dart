@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../../data/models/movie_detail.dart';
+import '../../../data/models/media/movie_detail.dart';
 
 class DetailDescription extends StatelessWidget {
   final String? synopsis;
