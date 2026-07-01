@@ -12,30 +12,59 @@ class DetailActionButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return Column(
       children: [
-        Expanded(
+        SizedBox(
+          width: double.infinity,
+          height: 58,
           child: ElevatedButton.icon(
-            onPressed: onPlayPressed,
-            icon: const Icon(Icons.play_arrow),
-            label: const Text('پخش'),
+            onPressed: onDownloadPressed,
+            icon: const Icon(
+              Icons.download,
+              size: 30,
+            ),
+            label: const Text(
+              'دانلود',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius:
+                BorderRadius.circular(18),
+              ),
             ),
           ),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: ElevatedButton.icon(
-            onPressed: onDownloadPressed,
-            icon: const Icon(Icons.download),
-            label: const Text('دانلود'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.blue,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+
+        const SizedBox(height: 14),
+
+        SizedBox(
+          width: double.infinity,
+          height: 58,
+          child: OutlinedButton.icon(
+            onPressed: onPlayPressed,
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text(
+              'پخش',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.onSurface,
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outline,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius:
+                BorderRadius.circular(18),
+              ),
             ),
           ),
         ),

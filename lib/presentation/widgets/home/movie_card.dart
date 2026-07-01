@@ -51,12 +51,12 @@ class MovieCard extends StatelessWidget {
                       ),
                       errorWidget: (context, url, error) => Container(
                         color: Colors.grey[800],
-                        child: const Icon(Icons.movie, size: 50, color: Colors.white54),
+                        child: Icon(Icons.movie, size: 50, color: Theme.of(context).colorScheme.onSurface),
                       ),
                     )
                         : Container(
                       color: Colors.grey[800],
-                      child: const Icon(Icons.movie, size: 50, color: Colors.white54),
+                      child: Icon(Icons.movie, size: 50, color: Theme.of(context).colorScheme.onSurface),
                     ),
                   ),
 
@@ -74,7 +74,7 @@ class MovieCard extends StatelessWidget {
                               color: Colors.black.withOpacity(0.75),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.mic, color: Colors.white, size: 18),
+                            child: Icon(Icons.mic, color: Theme.of(context).colorScheme.onSurface, size: 18),
                           ),
                         if (movie.subtitle == true) ...[
                           const SizedBox(width: 6),
@@ -85,7 +85,7 @@ class MovieCard extends StatelessWidget {
                               color: Colors.black.withOpacity(0.75),
                               borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(Icons.subtitles, color: Colors.white, size: 18),
+                            child: Icon(Icons.subtitles, color: Theme.of(context).colorScheme.onSurface, size: 18),
                           ),
                         ],
                       ],
@@ -134,12 +134,12 @@ class MovieCard extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.calendar_today, color: Colors.white, size: 14),
+                            Icon(Icons.calendar_today, color: Theme.of(context).colorScheme.onSurface, size: 14),
                             const SizedBox(width: 4),
                             Text(
                               movie.year!,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.onSurface,
                                 fontWeight: FontWeight.w500,
                                 fontSize: 13,
                               ),

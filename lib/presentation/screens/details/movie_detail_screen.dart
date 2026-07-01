@@ -1,3 +1,4 @@
+import 'package:filmara/presentation/widgets/details/genres_section.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -112,8 +113,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                             ),
                           );
                         },
-                        onDownloadPressed:
-                        _showDownloadDialog,
+                        onDownloadPressed: _showDownloadDialog,
+                      ),
+
+                      const SizedBox(height: 28),
+
+                      GenresSection(
+                        genres: media.genres,
                       ),
 
                       const SizedBox(height: 28),
