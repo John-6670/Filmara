@@ -31,4 +31,16 @@ class DetailProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<void> refresh(String url) async {
+    try {
+      _error = null;
+
+      _detail = await presenter.getDetails(url);
+      notifyListeners();
+    } catch (e) {
+      _error = e.toString();
+      notifyListeners();
+    }
+  }
 }

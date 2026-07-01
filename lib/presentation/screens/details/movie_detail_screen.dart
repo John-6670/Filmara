@@ -59,7 +59,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Widget build(BuildContext context) {
     return Consumer<DetailProvider>(
       builder: (context, provider, child) {
-
         if (provider.isLoading) {
           return const Scaffold(
             body: Center(
@@ -72,6 +71,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           return Scaffold(
             body: Center(
               child: Text(provider.error!),
+            ),
+          );
+        }
+
+        if (provider.detail == null) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
             ),
           );
         }

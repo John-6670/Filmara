@@ -3,13 +3,14 @@ import 'package:provider/single_child_widget.dart';
 
 import '../core/services/cache_service.dart';
 import '../core/services/scraper_service.dart';
-import '../core/services/home_scraper.dart';
 
 import '../data/repositories/media_repository.dart';
 import '../data/repositories/media_repository_impl.dart';
 
 import '../presenters/home_presenter.dart';
 import '../providers/home_provider.dart';
+import '../presenters/detail_presenter.dart';
+import '../providers/detail_provider.dart';
 
 final List<SingleChildWidget> appProviders = [
   // Services
@@ -21,16 +22,11 @@ final List<SingleChildWidget> appProviders = [
     create: (_) => ScraperService(),
   ),
 
-  Provider<HomeScraper>(
-    create: (_) => HomeScraper(),
-  ),
-
   // Repositories
   Provider<MediaRepository>(
     create: (context) => MediaRepositoryImpl(
       scraper: context.read<ScraperService>(),
       cache: context.read<CacheService>(),
-      parser: context.read<HomeScraper>(),
     ),
   ),
 
@@ -41,10 +37,22 @@ final List<SingleChildWidget> appProviders = [
     ),
   ),
 
+  Provider<DetailPresenter>(
+    create: (context) => DetailPresenter(
+      context.read<MediaRepository>()
+    ),
+  ),
+
   // Providers
   ChangeNotifierProvider<HomeProvider>(
     create: (context) => HomeProvider(
       context.read<HomePresenter>(),
     ),
   ),
+
+  ChangeNotifierProvider<DetailProvider>(
+    create: (context) => DetailProvider(
+      context.read<DetailPresenter>()
+    ),
+  )
 ];

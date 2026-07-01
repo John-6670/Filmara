@@ -9,8 +9,4 @@ class HomePresenter {
   Future<HomeData> loadHome() async {
     return await repository.getHome();
   }
-
-  Future<HomeData> refreshHome() async {
-    return await repository.getHome();
-  }
 }

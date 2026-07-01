@@ -30,6 +30,14 @@ class DownloadLink {
   final String type;
   final String quality;
   final String url;
+  final String? season;
+  final String? episode;
 
-  DownloadLink({required this.type, required this.quality, required this.url});
+  DownloadLink({
+    required this.type,
+    required this.quality,
+    required this.url,
+    this.season,
+    this.episode
+  });
 }
