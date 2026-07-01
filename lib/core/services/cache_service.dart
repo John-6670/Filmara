@@ -36,23 +36,23 @@ class CacheService {
     return age < const Duration(minutes: 30).inMilliseconds;
   }
 
-  Future<void> cacheDetails(String html) async {
+  Future<void> cacheDetails(String html, String url) async {
     final box = Hive.box(detailBox);
 
-    await box.put('detail_html', html);
+    await box.put('detail_html:$url', html);
     await box.put(
-      'detail_timestamp',
+      'detail_timestamp:$url',
       DateTime.now().millisecondsSinceEpoch,
     );
   }
 
-  String? getCachedDetail() {
-    return Hive.box(detailBox).get('detail_html');
+  String? getCachedDetail(String url) {
+    return Hive.box(detailBox).get('detail_html$url');
   }
 
-  bool isDetailCacheValid() {
+  bool isDetailCacheValid(String url) {
     final timestamp = Hive.box(detailBox)
-        .get('detail_timestamp');
+        .get('detail_timestamp:$url');
 
     if (timestamp == null) return false;
 

@@ -1,9 +1,12 @@
 import 'media_repository.dart';
+
 import '../models/media/media.dart';
 import '../models/media/media_detail.dart';
 import '../models/home/home_data.dart';
+
 import '../../core/services/scraper_service.dart';
 import '../../core/services/cache_service.dart';
+import '../../core/constants/app_constants.dart';
 
 class MediaRepositoryImpl implements MediaRepository {
   final ScraperService scraper;
@@ -22,7 +25,7 @@ class MediaRepositoryImpl implements MediaRepository {
       html = cache.getCachedHome()!;
     } else {
       html = await scraper.fetchHtml(
-        'https://www.f2mx.top',
+        AppConstants.baseurl,
       );
 
       await cache.cacheHome(html);
@@ -47,14 +50,16 @@ class MediaRepositoryImpl implements MediaRepository {
   Future<MediaDetail> getMediaDetail(String url) async {
     String html;
 
-    if (cache.isDetailCacheValid()) {
-      html = cache.getCachedDetail()!;
+    if (cache.isDetailCacheValid(url)) {
+      html = cache.getCachedDetail(url) ?? await scraper.fetchHtml(
+        url,
+      );
     } else {
       html = await scraper.fetchHtml(
         url,
       );
 
-      await cache.cacheDetails(html);
+      await cache.cacheDetails(html, url);
     }
 
     return scraper.parseMediaDetails(html, url);
