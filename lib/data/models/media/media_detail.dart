@@ -1,8 +1,9 @@
 import 'media.dart';
+import 'cast.dart';
 
 class MediaDetail extends Media {
   final String? synopsis;
-  final List<String> cast;
+  final List<Cast> cast;
   final List<String> comments;
   final List<DownloadLink> downloadLinks;
 

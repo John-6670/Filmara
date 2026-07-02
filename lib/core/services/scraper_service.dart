@@ -7,6 +7,7 @@ import '../../data/models/media/media_detail.dart';
 import '../../data/models/media/media.dart';
 import '../../data/models/media/series_detail.dart';
 import '../../data/models/media/movie_detail.dart';
+import '../../data/models/media/cast.dart';
 import '../../data/models/home/home_section.dart';
 
 import '../exceptions/app_exception.dart';
@@ -178,10 +179,11 @@ class ScraperService {
     bool dubbed = false;
 
     List<String> genres = [];
-    List<String> casts = [];
+    List<Cast> casts = [];
     List<DownloadLink> downloadLinks = [];
 
-    backdrop = document.querySelector('.mb-coverimg')?.attributes['src'];
+    backdrop = document.querySelector('.mb-coverimg')?.attributes['data-splide-lazy']
+      ?? document.querySelector('.mb-coverimg')?.attributes['src'];
 
     final headerContainer = document.querySelector('.wrapper');
 
@@ -238,9 +240,15 @@ class ScraperService {
         }
       }
 
-      casts = detailsContainer?.querySelector('.persons-list')?.querySelectorAll('.persons-items .person-name')
-          .map((e) => e.text.trim())
-          .toList() ?? [];
+      casts = detailsContainer?.querySelector('.persons-list')?.querySelectorAll('.person-item')
+          .map((e) => Cast(
+              name: e.querySelector('.person-name')?.text.trim() ?? '',
+              role: e.querySelector('.person-role')?.text.trim() ?? '',
+              imageUrl: RegExp(r'url\((.*?)\)').firstMatch(
+                e.querySelector('.person-thumb')?.attributes['style'] ?? '',
+              )?.group(1) ?? '',
+            ),
+          ).toList() ?? [];
     }
 
     final downloadSection = document.querySelector('#downloads');
