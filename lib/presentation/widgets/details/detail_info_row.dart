@@ -28,7 +28,6 @@ class DetailInfoRow extends StatelessWidget {
             ? '${series.seasons} Seasons'
             : ' • ${series.seasons} Seasons';
       }
-
       if (series.episodes != null) {
         subtitle += ' • ${series.episodes} Episodes';
       }
@@ -138,35 +137,6 @@ class DetailInfoRow extends StatelessWidget {
                     ),
                 ],
               ),
-
-              // const SizedBox(height: 20),
-
-              // if (movie.genres.isNotEmpty)
-              //   Wrap(
-              //     spacing: 8,
-              //     runSpacing: 8,
-              //     children: movie.genres.map((genre) {
-              //       return Container(
-              //         padding: const EdgeInsets.symmetric(
-              //           horizontal: 14,
-              //           vertical: 7,
-              //         ),
-              //         decoration: BoxDecoration(
-              //           color: Colors.white.withOpacity(0.08),
-              //           borderRadius: BorderRadius.circular(20),
-              //           border: Border.all(
-              //             color: Colors.white12,
-              //           ),
-              //         ),
-              //         child: Text(
-              //           genre,
-              //           style: const TextStyle(
-              //             fontSize: 13,
-              //           ),
-              //         ),
-              //       );
-              //     }).toList(),
-              //   ),
             ],
           ),
         ),

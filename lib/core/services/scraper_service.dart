@@ -229,7 +229,11 @@ class ScraperService {
     }
 
     if (type == 'series') {
-      final seasonsInfo = await apiService.getSeriesInfo(title ?? '');
+      final cleanedTitle = title?.replaceFirst(
+        RegExp(r'\s*\(\d{4}\)$|\s+\d{4}$'),
+        '',
+      ).trim();
+      final seasonsInfo = await apiService.getSeriesInfo(cleanedTitle ?? '');
 
       return SeriesDetail(
           title: title ?? '',

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../constants/app_constants.dart';
 
@@ -13,7 +14,7 @@ class ApiService {
 
   Future<List<int>?> getSeriesInfo(String title) async {
     try {
-      final searchResponse = await _dio.get(
+      final firstSearch = await _dio.get(
         '/api/search',
         queryParameters: {
           'q': title,
@@ -21,20 +22,35 @@ class ApiService {
         },
       );
 
-      final shows = searchResponse.data['tv_shows'] as List<dynamic>;
-
-      if (shows.isEmpty) {
-        return null;
-      }
-
-      // Find exact title match
       Map<String, dynamic>? exactMatch;
 
-      for (final show in shows) {
-        final name = (show['name'] as String).trim().toLowerCase();
+      final pages = firstSearch.data['pages'];
+      for (int i = 1; i <= pages; i++) {
+        final searchResponse = await _dio.get(
+          '/api/search',
+          queryParameters: {
+            'q': title,
+            'page': i,
+          },
+        );
 
-        if (name == title.trim().toLowerCase()) {
-          exactMatch = show as Map<String, dynamic>;
+        final shows = searchResponse.data['tv_shows'] as List<dynamic>;
+
+        if (shows.isEmpty) {
+          return null;
+        }
+
+        // Find exact title match
+        for (final show in shows) {
+          final name = (show['name'] as String).trim().toLowerCase();
+
+          if (name == title.trim().toLowerCase()) {
+            exactMatch = show as Map<String, dynamic>;
+            break;
+          }
+        }
+
+        if (exactMatch != null) {
           break;
         }
       }
@@ -64,6 +80,7 @@ class ApiService {
 
       return [seasons, episodes.length];
     } catch (e) {
+      debugPrint(e.toString());
       return null;
     }
   }
