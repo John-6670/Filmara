@@ -12,8 +12,11 @@ class DetailCast extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('بازیگران اصلی', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16),
+          if (cast.isNotEmpty) ...[
+            const Text('بازیگران اصلی',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 16),
+          ],
           SizedBox(
             height: 130,
             child: ListView.builder(
