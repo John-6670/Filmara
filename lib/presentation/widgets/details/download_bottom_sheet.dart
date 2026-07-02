@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/models/media/media_detail.dart';
 import '../../../data/models/media/download_link.dart';
@@ -43,6 +44,50 @@ class DownloadBottomSheet extends StatelessWidget {
     return result;
   }
 
+  Future<void> _launchDownload(BuildContext context, String url) async {
+    final uri = Uri.parse(url.trim());
+
+    if (url.isEmpty) {
+      _showError(context, 'لینک دانلود نامعتبر است');
+      return;
+    }
+
+    try {
+      // Try Chrome Custom Tabs first
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+        webViewConfiguration: const WebViewConfiguration(
+          enableJavaScript: true,
+          enableDomStorage: true,
+        ),
+      );
+
+      if (!launched) {
+        // Fallback
+        await launchUrl(
+          uri,
+          mode: LaunchMode.inAppBrowserView,
+        );
+      }
+    } catch (e) {
+      debugPrint('Launch error: $e');
+      _showError(context, 'خطا در باز کردن لینک دانلود');
+    }
+  }
+
+  void _showError(BuildContext context, String message) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: Colors.red.shade700,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
   Widget _buildMovieDownloads(BuildContext context) {
     final grouped = _groupByTypeThenQuality(detail.downloadLinks);
 
@@ -81,9 +126,7 @@ class DownloadBottomSheet extends StatelessWidget {
                       link.type == 'subtitle' ? 'نسخه زیرنویس' : 'نسخه دوبله',
                     ),
                     trailing: FilledButton.icon(
-                      onPressed: () {
-                        // TODO
-                      },
+                      onPressed: () => _launchDownload(context, link.url),
                       icon: const Icon(Icons.download, size: 18),
                       label: const Text('دانلود'),
                     ),
@@ -156,9 +199,7 @@ class DownloadBottomSheet extends StatelessWidget {
                                 : 'دوبله فارسی',
                           ),
                           trailing: FilledButton.icon(
-                            onPressed: () {
-                              // TODO
-                            },
+                            onPressed: () => _launchDownload(context, link.url),
                             icon: const Icon(Icons.download, size: 18),
                             label: const Text('دانلود'),
                           ),
