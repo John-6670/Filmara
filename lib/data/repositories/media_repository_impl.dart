@@ -38,6 +38,19 @@ class MediaRepositoryImpl implements MediaRepository {
   }
 
   @override
+  Future<HomeData> getHomeNew() async {
+    final html = await scraper.fetchHtml(
+      AppConstants.baseurl,
+    );
+    await cache.cacheHome(html);
+
+    return HomeData(
+      featured: scraper.parseFeatured(html),
+      sections: scraper.parseSections(html),
+    );
+  }
+
+  @override
   Future<List<Media>> searchMedia(String query) async {
     await Future.delayed(const Duration(milliseconds: 500));
     final data = await getHome();

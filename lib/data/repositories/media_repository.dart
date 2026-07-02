@@ -4,8 +4,10 @@ import '../models/home/home_data.dart';
 
 abstract class MediaRepository {
   Future<HomeData> getHome();
+  Future<HomeData> getHomeNew();
 
   Future<MediaDetail> getMediaDetail(String url);
 
   Future<List<Media>> searchMedia(String query);
+
 }

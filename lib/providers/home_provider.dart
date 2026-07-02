@@ -36,7 +36,7 @@ class HomeProvider extends ChangeNotifier {
     try {
       _error = null;
 
-      _homeData = await presenter.loadHome();
+      _homeData = await presenter.loadHomeNew();
 
       notifyListeners();
     } catch (e) {
