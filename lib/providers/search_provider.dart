@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models/media/media.dart';
 import '../presenters/search_presenter.dart';
+import '../core/exceptions/app_exception.dart';
 
 class SearchProvider extends ChangeNotifier {
   final SearchPresenter presenter;
@@ -32,7 +33,11 @@ class SearchProvider extends ChangeNotifier {
 
       _results = await presenter.search(query);
     } catch (e) {
-      _error = e.toString();
+      if (e is AppException) {
+        _error = e.message;
+      } else {
+        _error = 'خطایی رخ داده است.';
+      }
     } finally {
       _isLoading = false;
       notifyListeners();

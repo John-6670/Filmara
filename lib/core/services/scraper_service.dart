@@ -8,6 +8,9 @@ import '../../data/models/media/media.dart';
 import '../../data/models/media/series_detail.dart';
 import '../../data/models/media/movie_detail.dart';
 import '../../data/models/home/home_section.dart';
+
+import '../exceptions/app_exception.dart';
+
 import 'api_service.dart';
 
 class ScraperService {
@@ -25,13 +28,36 @@ class ScraperService {
   final apiService = ApiService();
 
   Future<String> fetchHtml(String url) async {
-    final response = await _dio.get(url);
+    try {
+      final response = await _dio.get(url);
 
-    if (response.statusCode != 200) {
-      throw Exception('Failed to load page');
+      if (response.statusCode != 200) {
+        throw AppException('خطا در دریافت اطلاعات');
+      }
+
+      return response.data.toString();
+    } on DioException catch (e) {
+      switch (e.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.receiveTimeout:
+        case DioExceptionType.sendTimeout:
+          throw AppException('اتصال به سرور زمان‌بر شد. دوباره تلاش کنید.');
+
+        case DioExceptionType.connectionError:
+          throw AppException('اتصال اینترنت خود را بررسی کنید.');
+
+        case DioExceptionType.badResponse:
+          throw AppException('سرور در دسترس نیست.');
+
+        case DioExceptionType.cancel:
+          throw AppException('درخواست لغو شد.');
+
+        default:
+          throw AppException('خطایی رخ داده است.');
+      }
+    } catch (_) {
+      throw AppException('خطایی رخ داده است.');
     }
-
-    return response.data.toString();
   }
 
   List<Media> parseFeatured(String html) {

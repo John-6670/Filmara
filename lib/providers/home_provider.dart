@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models/home/home_data.dart';
 import '../presenters/home_presenter.dart';
+import '../core/exceptions/app_exception.dart';
 
 class HomeProvider extends ChangeNotifier {
   final HomePresenter presenter;
@@ -25,7 +26,11 @@ class HomeProvider extends ChangeNotifier {
 
       _homeData = await presenter.loadHome();
     } catch (e) {
-      _error = e.toString();
+      if (e is AppException) {
+        _error = e.message;
+      } else {
+        _error = 'خطایی رخ داده است.';
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -40,7 +45,11 @@ class HomeProvider extends ChangeNotifier {
 
       notifyListeners();
     } catch (e) {
-      _error = e.toString();
+      if (e is AppException) {
+        _error = e.message;
+      } else {
+        _error = 'خطایی رخ داده است.';
+      }
       notifyListeners();
     }
   }

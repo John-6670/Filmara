@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/models/media/media_detail.dart';
 import '../presenters/detail_presenter.dart';
+import '../core/exceptions/app_exception.dart';
 
 class DetailProvider extends ChangeNotifier {
   final DetailPresenter presenter;
@@ -25,7 +26,11 @@ class DetailProvider extends ChangeNotifier {
 
       _detail = await presenter.getDetails(url);
     } catch (e) {
-      _error = e.toString();
+      if (e is AppException) {
+        _error = e.message;
+      } else {
+        _error = 'خطایی رخ داده است.';
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -39,7 +44,11 @@ class DetailProvider extends ChangeNotifier {
       _detail = await presenter.getDetails(url);
       notifyListeners();
     } catch (e) {
-      _error = e.toString();
+      if (e is AppException) {
+        _error = e.message;
+      } else {
+        _error = 'خطایی رخ داده است.';
+      }
       notifyListeners();
     }
   }
