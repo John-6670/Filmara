@@ -270,13 +270,11 @@ class ScraperService {
     }
   }
 
-  List<DownloadLink> _fetchSeriesDownloadLinks(
-      Element downloadSection,
-      ) {
+  List<DownloadLink> _fetchSeriesDownloadLinks(Element downloadSection) {
     final List<DownloadLink> links = [];
 
     final seasons =
-    downloadSection.querySelectorAll('.download-season');
+      downloadSection.querySelectorAll('.download-season');
 
     for (final seasonElement in seasons) {
       final seasonButton = seasonElement.querySelector('button');
@@ -286,14 +284,14 @@ class ScraperService {
       final seasonMatch = RegExp(r'فصل\s+(\S+)')
           .firstMatch(seasonText);
 
-      final season = seasonMatch?.group(1);
+      final season = 'فصل ${seasonMatch?.group(1)}';
 
       final type = seasonText.contains('دوبله')
           ? 'dubbed'
           : 'subtitle';
 
       final qualityBlocks =
-      seasonElement.querySelectorAll('li.bg-body');
+        seasonElement.querySelectorAll('li');
 
       for (final qualityBlock in qualityBlocks) {
         final quality = qualityBlock
@@ -303,7 +301,7 @@ class ScraperService {
             'Unknown';
 
         final episodeLinks = qualityBlock.querySelectorAll(
-          '.series-downloaditems > .d-flex',
+          '.d-flex',
         );
 
         for (final episode in episodeLinks) {
@@ -314,7 +312,7 @@ class ScraperService {
           final url = anchors.last.attributes['href'];
 
           final episodeText =
-          anchors.last.text.trim();
+            anchors.last.text.trim();
 
           final episodeNumber = RegExp(r'\d+')
               .firstMatch(episodeText)

@@ -42,31 +42,6 @@ class DownloadBottomSheet extends StatelessWidget {
     return result;
   }
 
-  String _formatSeasonName(String season) {
-    // Remove any existing "فصل" to avoid duplication
-    String clean = season.trim().replaceAll(RegExp(r'^فصل\s*'), '');
-
-    // Check if it contains numbers
-    final numMatch = RegExp(r'(\d+)').firstMatch(clean);
-    if (numMatch != null) {
-      return 'فصل ${numMatch.group(0)}';
-    }
-
-    // Handle Persian numbers like "اول", "دوم", "سوم", etc.
-    if (clean.contains('اول')) return 'فصل اول';
-    if (clean.contains('دوم')) return 'فصل دوم';
-    if (clean.contains('سوم')) return 'فصل سوم';
-    if (clean.contains('چهارم')) return 'فصل چهارم';
-    if (clean.contains('پنجم')) return 'فصل پنجم';
-    if (clean.contains('ششم')) return 'فصل ششم';
-    if (clean.contains('هفتم')) return 'فصل هفتم';
-    if (clean.contains('هشتم')) return 'فصل هشتم';
-    if (clean.contains('نهم')) return 'فصل نهم';
-    if (clean.contains('دهم')) return 'فصل دهم';
-
-    return 'فصل $clean'; // fallback
-  }
-
   Widget _buildMovieDownloads(BuildContext context) {
     final grouped = _groupByTypeThenQuality(detail.downloadLinks);
 
@@ -144,7 +119,7 @@ class DownloadBottomSheet extends StatelessWidget {
             initiallyExpanded: false,
             leading: const Icon(Icons.video_library),
             title: Text(
-              _formatSeasonName(season),
+              season,
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 18,
