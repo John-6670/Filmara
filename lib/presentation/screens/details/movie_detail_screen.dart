@@ -118,8 +118,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
                       const SizedBox(height: 28),
 
-                      GenresSection(
-                        genres: media.genres,
+                      Directionality(
+                        textDirection: TextDirection.rtl,
+                        child: GenresSection(
+                          genres: media.genres,
+                        ),
                       ),
 
                       const SizedBox(height: 28),
