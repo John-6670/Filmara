@@ -14,7 +14,7 @@ class DetailBackdrop extends StatelessWidget {
         Theme.of(context).colorScheme.surface;
 
     return SliverAppBar(
-      expandedHeight: 320,
+      expandedHeight: 250,
       pinned: true,
       automaticallyImplyLeading: false,
       toolbarHeight: 60,
@@ -32,12 +32,38 @@ class DetailBackdrop extends StatelessWidget {
       ),
 
       flexibleSpace: FlexibleSpaceBar(
-        title: Text(movie.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(
+          movie.title,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+          textAlign: TextAlign.center,
+        ),
         background: movie.backdropUrl != null
-            ? CachedNetworkImage(
-          imageUrl: movie.backdropUrl!,
-          fit: BoxFit.cover,
-          placeholder: (_, __) => Container(color: Colors.grey[900]),
+            ? Stack(
+          fit: StackFit.expand,
+          children: [
+            // The backdrop image
+            CachedNetworkImage(
+              imageUrl: movie.backdropUrl!,
+              fit: BoxFit.cover,
+              placeholder: (_, __) => Container(color: Colors.grey[900]),
+            ),
+
+            // Fade gradient at the bottom
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Colors.transparent,
+                    Color(0xCC000000),
+                  ],
+                  stops: [0.0, 0.3, 1.0],
+                ),
+              ),
+            ),
+          ],
         )
             : Container(color: Colors.grey[900]),
       ),

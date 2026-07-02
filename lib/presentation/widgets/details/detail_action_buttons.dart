@@ -16,17 +16,17 @@ class DetailActionButtons extends StatelessWidget {
       children: [
         SizedBox(
           width: double.infinity,
-          height: 58,
+          height: 45,
           child: ElevatedButton.icon(
             onPressed: onDownloadPressed,
             icon: const Icon(
               Icons.download,
-              size: 30,
+              size: 20,
             ),
             label: const Text(
               'دانلود',
               style: TextStyle(
-                fontSize: 18,
+                fontSize: 15,
                 fontWeight: FontWeight.bold,
               ),
             ),
@@ -35,7 +35,7 @@ class DetailActionButtons extends StatelessWidget {
               foregroundColor: Theme.of(context).colorScheme.onPrimary,
               shape: RoundedRectangleBorder(
                 borderRadius:
-                BorderRadius.circular(18),
+                BorderRadius.circular(30),
               ),
             ),
           ),
@@ -45,14 +45,17 @@ class DetailActionButtons extends StatelessWidget {
 
         SizedBox(
           width: double.infinity,
-          height: 58,
+          height: 45,
           child: OutlinedButton.icon(
             onPressed: onPlayPressed,
-            icon: const Icon(Icons.play_arrow_rounded),
+            icon: const Icon(
+              Icons.play_arrow,
+              size: 20,
+            ),
             label: const Text(
               'پخش',
               style: TextStyle(
-                fontSize: 17,
+                fontSize: 15,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -63,7 +66,7 @@ class DetailActionButtons extends StatelessWidget {
               ),
               shape: RoundedRectangleBorder(
                 borderRadius:
-                BorderRadius.circular(18),
+                BorderRadius.circular(30),
               ),
             ),
           ),

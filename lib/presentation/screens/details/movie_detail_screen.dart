@@ -69,41 +69,43 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         }
 
         if (provider.error != null) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.wifi_off_rounded,
-                    size: 64,
-                    color: Theme.of(context).colorScheme.error,
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  Text(
-                    provider.error!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 16),
-                  ),
-                  const Text(
-                      'اتصال اینترنت خود را بررسی کنید. در صورت روشن بودن فیلترشکن، آن را خاموش کرده و دوباره تلاش کنید.',
+          return Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.wifi_off_rounded,
+                      size: 64,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      provider.error!,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14)
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  FilledButton.icon(
-                    onPressed: () {
-                      provider.loadDetails(widget.movieUrl);
-                    },
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('تلاش مجدد'),
-                  ),
-                ],
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                    const SizedBox(height: 12),
+                    Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: Text(
+                        'اتصال اینترنت خود را بررسی کنید. در صورت روشن بودن فیلترشکن، آن را خاموش کرده و دوباره تلاش کنید.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    FilledButton.icon(
+                      onPressed: () {
+                        provider.loadDetails(widget.movieUrl);
+                      },
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('تلاش مجدد'),
+                    ),
+                  ],
+                ),
               ),
             ),
           );

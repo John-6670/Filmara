@@ -24,6 +24,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.of(context).size.height;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('فیلم آرا'),
@@ -112,7 +114,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
 
                   SizedBox(
-                    height: 310,
+                    height: (screenHeight * 0.32).clamp(240.0, 320.0),
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -152,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
 
                         SizedBox(
-                          height: 310,
+                          height: (screenHeight * 0.32).clamp(240.0, 320.0),
                           child: ListView.builder(
                             scrollDirection: Axis.horizontal,
                             padding: const EdgeInsets.symmetric(
