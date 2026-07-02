@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../data/models/media/media_detail.dart';
 import '../../data/models/media/media.dart';
@@ -340,41 +341,32 @@ class ScraperService {
   List<DownloadLink> _fetchMovieDownloadLinks(Element downloadSection) {
     final List<DownloadLink> links = [];
 
-    final sections = downloadSection.querySelectorAll(
-      '.download-box, .download-item, .download-quality',
+    final dubbedSections = downloadSection.querySelectorAll(
+      '.dubbled li',
     );
 
-    for (final section in sections) {
-      final sectionText = section.text;
+    final subbedSections = downloadSection.querySelectorAll(
+      '.hardsub li',
+    );
 
-      final type = sectionText.contains('دوبله')
-          ? 'dubbed'
-          : 'subtitle';
+    final sections = [dubbedSections, subbedSections];
+    for (int i=0; i<2; i++) {
+      final type = (i==0) ? 'dubbed' : 'subtitle';
+      for (final li in sections[i]) {
+        final quality =
+          li.querySelector('.col-12')?.querySelector('.text')?.text.trim();
 
-      final anchors = section.querySelectorAll('a[href]');
+        final url = li.querySelector('a')?.attributes['href'];
 
-      for (final anchor in anchors) {
-        final url = anchor.attributes['href'];
-        if (url == null || url.isEmpty) continue;
-
-        final text = anchor.text.trim();
-
-        final qualityMatch = RegExp(
-          r'(2160p|1080p|720p|480p|360p|4K)',
-          caseSensitive: false,
-        ).firstMatch(text);
-
-        final quality = qualityMatch?.group(0) ?? 'Unknown';
-
-        links.add(
-          DownloadLink(
-            type: type,
-            quality: quality,
-            url: url,
-            season: null,
-            episode: null,
-          ),
-        );
+        if (url != null) {
+          links.add(
+              DownloadLink(
+                  type: type,
+                  quality: quality ?? 'unknown',
+                  url: url
+              )
+          );
+        }
       }
     }
 

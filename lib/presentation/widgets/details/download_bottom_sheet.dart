@@ -24,7 +24,6 @@ class DownloadBottomSheet extends StatelessWidget {
     return result;
   }
 
-  // Group by Type (دوبله/زیرنویس) first, then Quality
   Map<String, Map<String, List<DownloadLink>>> _groupByTypeThenQuality(
       List<DownloadLink> links,
       ) {
