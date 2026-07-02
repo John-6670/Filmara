@@ -1,5 +1,6 @@
 import 'media.dart';
 import 'cast.dart';
+import 'download_link.dart';
 
 class MediaDetail extends Media {
   final String? synopsis;
@@ -25,20 +26,13 @@ class MediaDetail extends Media {
     this.downloadLinks = const [],
     super.type = 'unknown'
   });
-}
 
-class DownloadLink {
-  final String type;
-  final String quality;
-  final String url;
-  final String? season;
-  final String? episode;
-
-  DownloadLink({
-    required this.type,
-    required this.quality,
-    required this.url,
-    this.season,
-    this.episode
-  });
+  @override
+  Map<String, dynamic> toJson() => {
+    ...super.toJson(),
+    'synopsis': synopsis,
+    'cast': cast.map((e) => e.toJson()).toList(),
+    'comments': comments,
+    'downloadLinks': downloadLinks.map((e) => e.toJson()).toList(),
+  };
 }

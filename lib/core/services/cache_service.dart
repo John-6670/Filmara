@@ -1,4 +1,10 @@
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../data/models/home/home_data.dart';
+import '../../data/models/media/media_detail.dart';
+import '../../data/models/media/movie_detail.dart';
+import '../../data/models/media/series_detail.dart';
 
 class CacheService {
   static const homeBox = 'home_cache';
@@ -11,18 +17,35 @@ class CacheService {
     await Hive.openBox(detailBox);
   }
 
-  Future<void> cacheHome(String html) async {
-    final box = Hive.box(homeBox);
+  Future<void> cacheHome(HomeData data) async {
+    try {
+      final box = Hive.box(homeBox);
 
-    await box.put('homepage_html', html);
-    await box.put(
-      'homepage_timestamp',
-      DateTime.now().millisecondsSinceEpoch,
-    );
+      await box.put('home_data', data.toJson());
+      await box.put(
+        'home_timestamp',
+        DateTime
+            .now()
+            .millisecondsSinceEpoch,
+      );
+    } catch(e) {
+      debugPrint(e.toString());
+    }
   }
 
-  String? getCachedHome() {
-    return Hive.box(homeBox).get('homepage_html');
+  HomeData? getCachedHome() {
+    try {
+      final json = Hive.box(homeBox).get('home_data');
+
+      if (json == null) return null;
+
+      return HomeData.fromJson(
+        Map<String, dynamic>.from(json),
+      );
+    } catch(e) {
+      debugPrint(e.toString());
+      return null;
+    }
   }
 
   bool isHomeCacheValid() {
@@ -36,18 +59,28 @@ class CacheService {
     return age < const Duration(minutes: 30).inMilliseconds;
   }
 
-  Future<void> cacheDetails(String html, String url) async {
+  Future<void> cacheDetails(MediaDetail detail, String url) async {
     final box = Hive.box(detailBox);
 
-    await box.put('detail_html:$url', html);
+    await box.put('detail:$url', detail.toJson());
     await box.put(
       'detail_timestamp:$url',
       DateTime.now().millisecondsSinceEpoch,
     );
   }
 
-  String? getCachedDetail(String url) {
-    return Hive.box(detailBox).get('detail_html$url');
+  MediaDetail? getCachedDetail(String url) {
+    final json = Hive.box(detailBox).get('detail:$url');
+
+    if (json == null) return null;
+
+    final map = Map<String, dynamic>.from(json);
+
+    if (map['type'] == 'series') {
+      return SeriesDetail.fromJson(map);
+    }
+
+    return MovieDetail.fromJson(map);
   }
 
   bool isDetailCacheValid(String url) {

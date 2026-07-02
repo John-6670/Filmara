@@ -4,6 +4,7 @@ import 'package:html/parser.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../data/models/media/media_detail.dart';
+import '../../data/models/media/download_link.dart';
 import '../../data/models/media/media.dart';
 import '../../data/models/media/series_detail.dart';
 import '../../data/models/media/movie_detail.dart';

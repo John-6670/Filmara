@@ -19,22 +19,25 @@ class MediaRepositoryImpl implements MediaRepository {
 
   @override
   Future<HomeData> getHome() async {
+    HomeData homeData;
     String html;
 
     if (cache.isHomeCacheValid()) {
-      html = cache.getCachedHome()!;
+      homeData = cache.getCachedHome()!;
     } else {
       html = await scraper.fetchHtml(
         AppConstants.baseurl,
       );
 
-      await cache.cacheHome(html);
+      homeData = HomeData(
+        featured: scraper.parseFeatured(html),
+        sections: scraper.parseSections(html),
+      );
+
+      await cache.cacheHome(homeData);
     }
 
-    return HomeData(
-      featured: scraper.parseFeatured(html),
-      sections: scraper.parseSections(html),
-    );
+    return homeData;
   }
 
   @override
@@ -42,12 +45,14 @@ class MediaRepositoryImpl implements MediaRepository {
     final html = await scraper.fetchHtml(
       AppConstants.baseurl,
     );
-    await cache.cacheHome(html);
 
-    return HomeData(
+    final homeData = HomeData(
       featured: scraper.parseFeatured(html),
       sections: scraper.parseSections(html),
     );
+    await cache.cacheHome(homeData);
+
+    return homeData;
   }
 
   @override
@@ -61,20 +66,23 @@ class MediaRepositoryImpl implements MediaRepository {
 
   @override
   Future<MediaDetail> getMediaDetail(String url) async {
-    String html;
-
     if (cache.isDetailCacheValid(url)) {
-      html = cache.getCachedDetail(url) ?? await scraper.fetchHtml(
-        url,
-      );
-    } else {
-      html = await scraper.fetchHtml(
-        url,
-      );
+      final cached = cache.getCachedDetail(url);
 
-      await cache.cacheDetails(html, url);
+      if (cached != null) {
+        return cached;
+      }
     }
 
-    return scraper.parseMediaDetails(html, url);
+    final html = await scraper.fetchHtml(url);
+
+    final detail = await scraper.parseMediaDetails(
+      html,
+      url,
+    );
+
+    await cache.cacheDetails(detail, url);
+
+    return detail;
   }
 }

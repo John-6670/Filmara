@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../data/models/media/media_detail.dart';
+import '../../../data/models/media/download_link.dart';
 
 class DownloadBottomSheet extends StatelessWidget {
   final MediaDetail detail;
