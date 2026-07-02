@@ -26,7 +26,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Filmara'),
+        title: const Text('فیلم آرا'),
         actions: [
           IconButton(
             icon: const Icon(Icons.search),
@@ -60,13 +60,15 @@ class _HomeScreenState extends State<HomeScreen> {
           return RefreshIndicator(
             onRefresh: provider.refresh,
             child: SingleChildScrollView(
-              child: Column(
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(
-                      'Featured',
+                      'پیشنهاد ویژه',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.bold,
@@ -143,6 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
+          )
           );
         },
       ),
