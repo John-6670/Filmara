@@ -3,8 +3,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/models/media/media_detail.dart';
 import '../../../data/models/media/download_link.dart';
+import 'download_link_tile.dart';
 
-class DownloadBottomSheet extends StatelessWidget {
+class DownloadBottomSheet extends StatefulWidget {
   final MediaDetail detail;
 
   const DownloadBottomSheet({
@@ -12,219 +13,107 @@ class DownloadBottomSheet extends StatelessWidget {
     required this.detail,
   });
 
-  Map<String, List<DownloadLink>> _groupBySeason(
-      List<DownloadLink> links,
-      ) {
-    final result = <String, List<DownloadLink>>{};
+  @override
+  State<DownloadBottomSheet> createState() => _DownloadBottomSheetState();
+}
 
-    for (final link in links) {
-      final season = link.season ?? 'Movie';
-      result.putIfAbsent(season, () => []);
-      result[season]!.add(link);
-    }
+class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
+  String? selectedSeason;
+  String? selectedType;
+  String? selectedQuality;
 
-    return result;
+  @override
+  void initState() {
+    super.initState();
+    _initDefaultSelections();
   }
 
-  Map<String, Map<String, List<DownloadLink>>> _groupByTypeThenQuality(
-      List<DownloadLink> links,
-      ) {
-    final result = <String, Map<String, List<DownloadLink>>>{};
-
-    for (final link in links) {
-      final typeKey = link.type == 'subtitle' ? 'زیرنویس' : 'دوبله';
-
-      result.putIfAbsent(typeKey, () => {});
-      final qualityMap = result[typeKey]!;
-
-      qualityMap.putIfAbsent(link.quality, () => []);
-      qualityMap[link.quality]!.add(link);
+  void _initDefaultSelections() {
+    if (_isSeries) {
+      final seasons = _availableSeasons;
+      if (seasons.isNotEmpty) selectedSeason = seasons.first;
     }
 
-    return result;
+    _resetAndSelectDefaults();
   }
 
-  Future<void> _launchDownload(BuildContext context, String url) async {
-    final uri = Uri.parse(url.trim());
+  void _resetAndSelectDefaults() {
+    // Reset
+    selectedType = null;
+    selectedQuality = null;
 
-    if (url.isEmpty) {
-      _showError(context, 'لینک دانلود نامعتبر است');
-      return;
-    }
+    // Auto-select first available
+    final types = _availableTypes;
+    if (types.isNotEmpty) selectedType = types.first;
 
-    try {
-      // Try Chrome Custom Tabs first
-      final launched = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-        webViewConfiguration: const WebViewConfiguration(
-          enableJavaScript: true,
-          enableDomStorage: true,
-        ),
-      );
+    final qualities = _availableQualities;
+    if (qualities.isNotEmpty) selectedQuality = qualities.first;
+  }
 
-      if (!launched) {
-        // Fallback
-        await launchUrl(
-          uri,
-          mode: LaunchMode.inAppBrowserView,
-        );
+  bool get _isSeries => widget.detail.downloadLinks.any((e) => e.season != null);
+
+  List<DownloadLink> get _filteredLinks {
+    return widget.detail.downloadLinks.where((link) {
+      if (_isSeries && selectedSeason != null && link.season != selectedSeason) return false;
+      if (selectedType != null) {
+        final linkType = link.type == 'subtitle' ? 'زیرنویس' : 'دوبله';
+        if (linkType != selectedType) return false;
       }
-    } catch (e) {
-      debugPrint('Launch error: $e');
-      _showError(context, 'خطا در باز کردن لینک دانلود');
+      if (selectedQuality != null && link.quality != selectedQuality) return false;
+      return true;
+    }).toList();
+  }
+
+  List<String> get _availableSeasons {
+    final seasons = widget.detail.downloadLinks
+        .where((link) => link.season != null && link.season!.isNotEmpty)
+        .map((link) => link.season!)
+        .toSet()
+        .toList();
+
+    seasons.sort((a, b) {
+      final aNum = int.tryParse(a.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      final bNum = int.tryParse(b.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+      return aNum.compareTo(bNum);
+    });
+    return seasons;
+  }
+
+  List<String> get _availableTypes {
+    final types = <String>{};
+    for (var link in _filteredLinksBySeason) {
+      types.add(link.type == 'subtitle' ? 'زیرنویس' : 'دوبله');
     }
+    return types.toList();
   }
 
-  void _showError(BuildContext context, String message) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: Colors.red.shade700,
-          duration: const Duration(seconds: 3),
-        ),
-      );
+  List<String> get _availableQualities {
+    final qualities = <String>{};
+    for (var link in _filteredLinksBySeasonAndType) {
+      qualities.add(link.quality);
     }
+    return qualities.toList()..sort();
   }
 
-  Widget _buildMovieDownloads(BuildContext context) {
-    final grouped = _groupByTypeThenQuality(detail.downloadLinks);
+  List<DownloadLink> get _filteredLinksBySeason =>
+      _isSeries && selectedSeason != null
+          ? widget.detail.downloadLinks.where((l) => l.season == selectedSeason).toList()
+          : widget.detail.downloadLinks;
 
-    return ListView(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      children: grouped.entries.map((typeEntry) {
-        final qualityMap = typeEntry.value;
-
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: ExpansionTile(
-            title: Text(
-              typeEntry.key,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-            leading: Icon(
-              typeEntry.key == 'زیرنویس' ? Icons.subtitles : Icons.mic,
-            ),
-            children: qualityMap.entries.map((qualityEntry) {
-              return ExpansionTile(
-                leading: const Icon(Icons.high_quality),
-                title: Text(
-                  qualityEntry.key,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                children: qualityEntry.value.map((link) {
-                  return ListTile(
-                    leading: Icon(
-                      link.type == 'subtitle' ? Icons.subtitles : Icons.mic,
-                    ),
-                    title: Text(
-                      link.type == 'subtitle' ? 'نسخه زیرنویس' : 'نسخه دوبله',
-                    ),
-                    trailing: FilledButton.icon(
-                      onPressed: () => _launchDownload(context, link.url),
-                      icon: const Icon(Icons.download, size: 18),
-                      label: const Text('دانلود'),
-                    ),
-                  );
-                }).toList(),
-              );
-            }).toList(),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildSeriesDownloads(BuildContext context) {
-    final seasons = _groupBySeason(detail.downloadLinks);
-
-    final seasonKeys = seasons.keys.toList()
-      ..sort((a, b) {
-        final aNum = int.tryParse(a.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-        final bNum = int.tryParse(b.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
-        return aNum.compareTo(bNum);
-      });
-
-    return ListView(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      children: seasonKeys.map((season) {
-        final seasonLinks = seasons[season]!;
-        final typeThenQuality = _groupByTypeThenQuality(seasonLinks);
-
-        return Card(
-          margin: const EdgeInsets.only(bottom: 16),
-          child: ExpansionTile(
-            initiallyExpanded: false,
-            leading: const Icon(Icons.video_library),
-            title: Text(
-              season,
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 18,
-              ),
-            ),
-            children: typeThenQuality.entries.map((typeEntry) {
-              final qualityMap = typeEntry.value;
-
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: ExpansionTile(
-                  leading: Icon(
-                    typeEntry.key == 'زیرنویس' ? Icons.subtitles : Icons.mic,
-                  ),
-                  title: Text(
-                    typeEntry.key,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  children: qualityMap.entries.map((qualityEntry) {
-                    return ExpansionTile(
-                      leading: const Icon(Icons.high_quality),
-                      title: Text(
-                        qualityEntry.key,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      children: qualityEntry.value.map((link) {
-                        return ListTile(
-                          leading: const Icon(Icons.movie_creation_outlined),
-                          title: Text('قسمت ${link.episode ?? "-"}'),
-                          subtitle: Text(
-                            link.type == 'subtitle'
-                                ? 'زیرنویس فارسی'
-                                : 'دوبله فارسی',
-                          ),
-                          trailing: FilledButton.icon(
-                            onPressed: () => _launchDownload(context, link.url),
-                            icon: const Icon(Icons.download, size: 18),
-                            label: const Text('دانلود'),
-                          ),
-                        );
-                      }).toList(),
-                    );
-                  }).toList(),
-                ),
-              );
-            }).toList(),
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  bool get _isSeries {
-    return detail.downloadLinks.any((e) => e.season != null);
-  }
+  List<DownloadLink> get _filteredLinksBySeasonAndType =>
+      _filteredLinksBySeason.where((link) {
+        if (selectedType == null) return true;
+        final linkType = link.type == 'subtitle' ? 'زیرنویس' : 'دوبله';
+        return linkType == selectedType;
+      }).toList();
 
   @override
   Widget build(BuildContext context) {
+    final primaryColor = Theme.of(context).colorScheme.primary;
+
     return SafeArea(
       child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.85,
+        height: MediaQuery.of(context).size.height * 0.88,
         child: Column(
           children: [
             const SizedBox(height: 12),
@@ -237,22 +126,189 @@ class DownloadBottomSheet extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            const Text(
-              'دانلود',
-              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 20),
+            const Text('دانلود', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+
+            const SizedBox(height: 24),
+
+            // Season Filter
+            if (_isSeries) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text('فصل', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 50,
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _availableSeasons.length,
+                  itemBuilder: (context, index) {
+                    final season = _availableSeasons[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: FilterChip(
+                        selected: selectedSeason == season,
+                        label: Text(season),
+                        onSelected: (selected) {
+                          setState(() {
+                            selectedSeason = selected ? season : null;
+                            selectedType = null;
+                            selectedQuality = null;
+                            _resetAndSelectDefaults();
+                          });
+                        },
+                        shape: const StadiumBorder(),
+                        backgroundColor: Colors.transparent,
+                        selectedColor: primaryColor.withOpacity(0.15),
+                        checkmarkColor: primaryColor,
+                        side: BorderSide(
+                          color: selectedSeason == season ? primaryColor : primaryColor.withOpacity(0.5),
+                          width: 1.5
+                        ),
+                        labelStyle: TextStyle(
+                          color: selectedSeason == season ? primaryColor : Colors.white70,
+                          fontWeight: selectedSeason == season ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // Type Filter
+            if (_availableTypes.isNotEmpty) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text('نوع', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 50,
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _availableTypes.length,
+                  itemBuilder: (context, index) {
+                    final type = _availableTypes[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: FilterChip(
+                        selected: selectedType == type,
+                        label: Text(type),
+                        onSelected: (selected) {
+                          setState(() {
+                            selectedType = selected ? type : null;
+                            selectedQuality = null;
+                          });
+                        },
+                        shape: const StadiumBorder(),
+                        backgroundColor: Colors.transparent,
+                        selectedColor: primaryColor.withOpacity(0.15),
+                        checkmarkColor: primaryColor,
+                        side: BorderSide(
+                          color: selectedType == type ? primaryColor : primaryColor.withOpacity(0.5),
+                          width: 1.5,
+                        ),
+                        labelStyle: TextStyle(
+                          color: selectedType == type ? primaryColor : Colors.white70,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // Quality Filter
+            if (_availableQualities.isNotEmpty) ...[
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Text('کیفیت', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 50,
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _availableQualities.length,
+                  itemBuilder: (context, index) {
+                    final quality = _availableQualities[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: FilterChip(
+                        selected: selectedQuality == quality,
+                        label: Text(quality),
+                        onSelected: (selected) {
+                          setState(() => selectedQuality = selected ? quality : null);
+                        },
+                        shape: const StadiumBorder(),
+                        backgroundColor: Colors.transparent,
+                        selectedColor: primaryColor.withOpacity(0.15),
+                        checkmarkColor: primaryColor,
+                        side: BorderSide(
+                          color: selectedQuality == quality ? primaryColor : primaryColor.withOpacity(0.5),
+                          width: 1.5,
+                        ),
+                        labelStyle: TextStyle(
+                          color: selectedQuality == quality ? primaryColor : Colors.white70,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+
+            const Divider(height: 32),
+
             Expanded(
-              child: SingleChildScrollView(
+              child: _filteredLinks.isEmpty
+                  ? const Center(child: Text('لینکی یافت نشد', style: TextStyle(fontSize: 16)))
+                  : ListView.builder(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _isSeries
-                    ? _buildSeriesDownloads(context)
-                    : _buildMovieDownloads(context),
+                itemCount: _filteredLinks.length,
+                itemBuilder: (context, index) {
+                  final link = _filteredLinks[index];
+                  return DownloadLinkTile(
+                    link: link,
+                    onDownload: () => _launchDownload(context, link.url),
+                  );
+                },
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _launchDownload(BuildContext context, String url) async {
+    final uri = Uri.parse(url.trim());
+    if (url.isEmpty) {
+      _showError(context, 'لینک دانلود نامعتبر است');
+      return;
+    }
+
+    try {
+      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+      }
+    } catch (e) {
+      _showError(context, 'خطا در باز کردن لینک دانلود');
+    }
+  }
+
+  void _showError(BuildContext context, String message) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.red.shade700),
+      );
+    }
   }
 }
