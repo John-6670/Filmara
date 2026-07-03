@@ -32,10 +32,12 @@ class DownloadLinkTile extends StatelessWidget {
           link.type == 'subtitle' ? Icons.subtitles : Icons.mic,
         ),
         title: Text(
-          'قسمت ${link.episode ?? "-"}',
+          link.episode != null ? 'قسمت ${link.episode ?? "-"}'
+            : link.quality,
         ),
         subtitle: Text(
-          link.quality,
+          link.episode != null ? link.quality
+              : (link.type == 'dubbed' ? 'دوبله فارسی' : 'زیرنویس فارسی'),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
