@@ -10,4 +10,6 @@ abstract class MediaRepository {
 
   Future<List<Media>> searchMedia(String query);
 
+  Future<void> clearCache();
+
 }

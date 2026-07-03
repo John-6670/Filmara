@@ -52,4 +52,8 @@ class DetailProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<void> cacheClear() async {
+    await presenter.cacheClear();
+  }
 }

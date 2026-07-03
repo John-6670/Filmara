@@ -10,6 +10,7 @@ import '../../widgets/details/detail_action_buttons.dart';
 import '../../widgets/details/detail_description.dart';
 import '../../widgets/details/detail_cast.dart';
 import '../../widgets/details/download_bottom_sheet.dart';
+import '../../widgets/app_snackbar.dart';
 
 class MovieDetailScreen extends StatefulWidget {
   final String movieUrl;
@@ -138,16 +139,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       const SizedBox(height: 24),
 
                       DetailActionButtons(
-                        onPlayPressed: () {
-                          ScaffoldMessenger.of(context)
-                              .showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Player is mock for now',
-                              ),
-                            ),
-                          );
-                        },
+                        onPlayPressed: () => AppSnackBar.showInfo(
+                          context,
+                          'این قابلیت در حال توسعه است و به‌زودی اضافه خواهد شد.',
+                        ),
                         onDownloadPressed: _showDownloadDialog,
                       ),
 

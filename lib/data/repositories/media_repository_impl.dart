@@ -85,4 +85,9 @@ class MediaRepositoryImpl implements MediaRepository {
 
     return detail;
   }
+
+  @override
+  Future<void> clearCache() async {
+    await cache.forceClear();
+  }
 }

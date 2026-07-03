@@ -47,6 +47,7 @@ final List<SingleChildWidget> appProviders = [
   ChangeNotifierProvider<HomeProvider>(
     create: (context) => HomeProvider(
       context.read<HomePresenter>(),
+      context.read<CacheService>()
     ),
   ),
 

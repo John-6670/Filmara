@@ -33,32 +33,66 @@ class ScraperService {
     try {
       final response = await _dio.get(url);
 
-      if (response.statusCode != 200) {
-        throw AppException('خطا در دریافت اطلاعات');
+      if (response.statusCode == 200) {
+        return response.data.toString();
+      } else if (response.statusCode == 404) {
+        throw AppException(
+          'محتوا یافت نشد',
+          type: ExceptionType.notFound,
+        );
+      } else if (response.statusCode! >= 500) {
+        throw AppException(
+          'مشکل از سمت سرور',
+          type: ExceptionType.server,
+        );
+      } else {
+        throw AppException(
+          'خطا در دریافت اطلاعات (${response.statusCode})',
+          type: ExceptionType.server,
+        );
       }
-
-      return response.data.toString();
     } on DioException catch (e) {
       switch (e.type) {
         case DioExceptionType.connectionTimeout:
         case DioExceptionType.receiveTimeout:
         case DioExceptionType.sendTimeout:
-          throw AppException('اتصال به سرور زمان‌بر شد. دوباره تلاش کنید.');
+          throw AppException(
+            'اتصال زمان‌بر شد. دوباره تلاش کنید.',
+            type: ExceptionType.timeout,
+            originalError: e,
+          );
 
         case DioExceptionType.connectionError:
-          throw AppException('اتصال اینترنت خود را بررسی کنید.');
+        case DioExceptionType.badCertificate:
+          throw AppException(
+            'اتصال اینترنت خود را بررسی کنید.',
+            type: ExceptionType.network,
+            originalError: e,
+          );
 
         case DioExceptionType.badResponse:
-          throw AppException('سرور در دسترس نیست.');
-
-        case DioExceptionType.cancel:
-          throw AppException('درخواست لغو شد.');
+          if (e.response?.statusCode == 404) {
+            throw AppException('صفحه مورد نظر یافت نشد', type: ExceptionType.notFound);
+          }
+          throw AppException(
+            'سرور در دسترس نیست',
+            type: ExceptionType.server,
+            originalError: e,
+          );
 
         default:
-          throw AppException('خطایی رخ داده است.');
+          throw AppException(
+            'خطایی رخ داده است',
+            type: ExceptionType.unknown,
+            originalError: e,
+          );
       }
-    } catch (_) {
-      throw AppException('خطایی رخ داده است.');
+    } catch (e) {
+      throw AppException(
+        'خطایی رخ داده است',
+        type: ExceptionType.unknown,
+        originalError: e,
+      );
     }
   }
 
@@ -320,10 +354,19 @@ class ScraperService {
 
       final seasonText = seasonButton?.text ?? '';
 
-      final seasonMatch = RegExp(r'فصل\s+(\S+)')
-          .firstMatch(seasonText);
+      final seasonMatch = RegExp(r'فصل\s+(\S+)').firstMatch(seasonText);
 
-      final season = 'فصل ${seasonMatch?.group(1)}';
+      String season = 'فصل ${seasonMatch?.group(1) ?? ''}';
+
+      // Convert Persian words to numbers
+      if (seasonMatch != null) {
+        final word = seasonMatch.group(1)!.trim();
+        final number = _persianSeasonToNumber(word);
+
+        if (number != null) {
+          season = 'فصل $number';
+        }
+      }
 
       final type = seasonText.contains('دوبله')
           ? 'dubbed'
@@ -408,5 +451,20 @@ class ScraperService {
     }
 
     return links;
+  }
+
+  int? _persianSeasonToNumber(String text) {
+    if (text.contains('اول')) return 1;
+    if (text.contains('دوم')) return 2;
+    if (text.contains('سوم')) return 3;
+    if (text.contains('چهارم')) return 4;
+    if (text.contains('پنجم')) return 5;
+    if (text.contains('ششم')) return 6;
+    if (text.contains('هفتم')) return 7;
+    if (text.contains('هشتم')) return 8;
+    if (text.contains('نهم')) return 9;
+    if (text.contains('دهم')) return 10;
+
+    return null; // No match, keep original text
   }
 }

@@ -9,4 +9,8 @@ class DetailPresenter {
   Future<MediaDetail> getDetails(String url) async {
     return await repository.getMediaDetail(url);
   }
+
+  Future<void> cacheClear() async {
+    await repository.clearCache();
+  }
 }

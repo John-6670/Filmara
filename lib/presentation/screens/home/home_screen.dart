@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../../providers/home_provider.dart';
 import '../../widgets/home/movie_card.dart';
+import '../../widgets/app_snackbar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -46,44 +47,53 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           if (provider.error != null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.wifi_off_rounded,
-                      size: 64,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+            if (provider.isFromCache) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                AppSnackBar.showWarning(context, provider.error!);
+              });
+            } else {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.wifi_off_rounded,
+                        size: 64,
+                        color: Theme
+                            .of(context)
+                            .colorScheme
+                            .error,
+                      ),
 
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 16),
 
-                    Text(
-                      provider.error!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                    const Text(
-                      'اتصال اینترنت خود را بررسی کنید. در صورت روشن بودن فیلترشکن، آن را خاموش کرده و دوباره تلاش کنید.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14)
-                    ),
+                      Text(
+                        provider.error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 16),
+                      ),
+                      const Text(
+                          'اتصال اینترنت خود را بررسی کنید. در صورت روشن بودن فیلترشکن، آن را خاموش کرده و دوباره تلاش کنید.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 14)
+                      ),
 
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                    FilledButton.icon(
-                      onPressed: () {
-                        provider.loadHome();
-                      },
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('تلاش مجدد'),
-                    ),
-                  ],
+                      FilledButton.icon(
+                        onPressed: () {
+                          provider.loadHome();
+                        },
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('تلاش مجدد'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
+              );
+            }
           }
 
           if (provider.homeData == null) {

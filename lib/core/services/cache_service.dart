@@ -17,6 +17,19 @@ class CacheService {
     await Hive.openBox(detailBox);
   }
 
+  Future<void> forceClear() async {
+    try {
+      final boxHome = Hive.box(homeBox);
+      final boxDetail = Hive.box(detailBox);
+
+      boxDetail.clear();
+      boxHome.clear();
+      debugPrint('everything cleared');
+    } catch(e) {
+      debugPrint(e.toString());
+    }
+  }
+
   Future<void> cacheHome(HomeData data) async {
     try {
       final box = Hive.box(homeBox);
