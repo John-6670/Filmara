@@ -392,6 +392,7 @@ class ScraperService {
           if (anchors.length < 3) continue;
 
           final url = anchors.last.attributes['href'];
+          final kmLink = _extractUrl(anchors[anchors.length-2].attributes['onclick'] ?? '');
 
           final episodeText =
             anchors.last.text.trim();
@@ -408,6 +409,7 @@ class ScraperService {
                 url: url,
                 season: season,
                 episode: episodeNumber,
+                kmLink: kmLink
               ),
             );
           }
@@ -437,13 +439,16 @@ class ScraperService {
           li.querySelector('.col-12')?.querySelector('.text')?.text.trim();
 
         final url = li.querySelector('a')?.attributes['href'];
+        final kmLink = _extractUrl(li.querySelectorAll('a').last.attributes['onclick'] ?? '');
+        debugPrint(kmLink);
 
         if (url != null) {
           links.add(
               DownloadLink(
                   type: type,
                   quality: quality ?? 'unknown',
-                  url: url
+                  url: url,
+                  kmLink: kmLink
               )
           );
         }
@@ -466,5 +471,16 @@ class ScraperService {
     if (text.contains('دهم')) return 10;
 
     return null; // No match, keep original text
+  }
+
+  String? _extractUrl(String input) {
+    debugPrint(input);
+    if (input.length <= 'handleDownloadClick('');return false;'.length)
+      return null;
+
+    String result = input.substring("handleDownloadClick('".length, input.length - "');return false;".length);
+    if (result.endsWith("'")) result = result.substring(0, result.length-1);
+
+    return result;
   }
 }

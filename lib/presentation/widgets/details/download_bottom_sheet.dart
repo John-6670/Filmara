@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/utils/utils.dart';
 import '../../../data/models/media/media_detail.dart';
 import '../../../data/models/media/download_link.dart';
 import 'download_link_tile.dart';
 
 class DownloadBottomSheet extends StatefulWidget {
   final MediaDetail detail;
+  final bool? isDownload;
 
   const DownloadBottomSheet({
     super.key,
     required this.detail,
+    this.isDownload
   });
 
   @override
@@ -276,7 +279,12 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
                   final link = _filteredLinks[index];
                   return DownloadLinkTile(
                     link: link,
-                    onDownload: () => _launchDownload(context, link.url),
+                    onTap: () => (widget.isDownload ?? true)
+                      ? _launchDownload(context, link.url)
+                      : openInKMPlayer(link.url),
+                    icon: (widget.isDownload ?? true)
+                        ? Icons.download_rounded
+                        : Icons.play_arrow_rounded
                   );
                 },
               ),

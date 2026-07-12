@@ -6,12 +6,14 @@ import '../app_snackbar.dart';
 
 class DownloadLinkTile extends StatelessWidget {
   final DownloadLink link;
-  final VoidCallback onDownload;
+  final VoidCallback onTap;
+  final IconData icon;
 
   const DownloadLinkTile({
     super.key,
     required this.link,
-    required this.onDownload,
+    required this.onTap,
+    required this.icon,
   });
 
   void _copyLink(BuildContext context) {
@@ -52,9 +54,9 @@ class DownloadLinkTile extends StatelessWidget {
             const SizedBox(width: 4),
             // Download Button
             IconButton(
-              onPressed: onDownload,
-              icon: const Icon(Icons.download_rounded),
-              tooltip: 'دانلود',
+              onPressed: onTap,
+              icon: Icon(icon),
+              tooltip: 'دانلود/اجرا',
               color: Theme.of(context).colorScheme.primary,
             ),
           ],

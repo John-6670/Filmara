@@ -10,7 +10,6 @@ import '../../widgets/details/detail_action_buttons.dart';
 import '../../widgets/details/detail_description.dart';
 import '../../widgets/details/detail_cast.dart';
 import '../../widgets/details/download_bottom_sheet.dart';
-import '../../widgets/app_snackbar.dart';
 
 class MovieDetailScreen extends StatefulWidget {
   final String movieUrl;
@@ -37,7 +36,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     });
   }
 
-  void _showDownloadDialog() {
+  void _showDownloadDialog(bool isDownload) {
     final detail = context.read<DetailProvider>().detail;
 
     if (detail == null) return;
@@ -53,6 +52,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       ),
       builder: (context) => DownloadBottomSheet(
         detail: detail,
+        isDownload: isDownload,
       ),
     );
   }
@@ -139,11 +139,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       const SizedBox(height: 24),
 
                       DetailActionButtons(
-                        onPlayPressed: () => AppSnackBar.showInfo(
-                          context,
-                          'این قابلیت در حال توسعه است و به‌زودی اضافه خواهد شد.',
-                        ),
-                        onDownloadPressed: _showDownloadDialog,
+                        onPlayPressed: () => _showDownloadDialog(false),
+                        onDownloadPressed: () => _showDownloadDialog(true),
                       ),
 
                       const SizedBox(height: 28),

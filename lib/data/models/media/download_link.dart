@@ -4,6 +4,7 @@ class DownloadLink {
   final String url;
   final String? season;
   final String? episode;
+  final String? kmLink;
 
   const DownloadLink({
     required this.type,
@@ -11,6 +12,7 @@ class DownloadLink {
     required this.url,
     this.season,
     this.episode,
+    this.kmLink
   });
 
   factory DownloadLink.fromJson(Map<String, dynamic> json) {
@@ -20,6 +22,7 @@ class DownloadLink {
       url: json['url'],
       season: json['season'],
       episode: json['episode'],
+      kmLink: json['kmLink']
     );
   }
 
@@ -29,5 +32,6 @@ class DownloadLink {
     'url': url,
     'season': season,
     'episode': episode,
+    'kmLink': kmLink,
   };
 }
