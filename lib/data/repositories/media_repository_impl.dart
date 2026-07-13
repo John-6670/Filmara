@@ -1,5 +1,7 @@
 import 'media_repository.dart';
 
+import 'package:flutter/foundation.dart';
+
 import '../models/media/media.dart';
 import '../models/media/media_detail.dart';
 import '../models/home/home_data.dart';
@@ -57,11 +59,17 @@ class MediaRepositoryImpl implements MediaRepository {
 
   @override
   Future<List<Media>> searchMedia(String query) async {
-    await Future.delayed(const Duration(milliseconds: 500));
-    final data = await getHome();
-    return data.featured
-        .where((movie) => movie.title.toLowerCase().contains(query.toLowerCase()))
-        .toList();
+    final html = await scraper.fetchHtml('${AppConstants.baseurl}/?s=$query');
+    return await scraper.parseSearch(html) ?? [];
+
+    // final response = await scraper.postJson(
+    //   '${AppConstants.baseurl}/quick-search/',
+    //   data: {'q': query}
+    // );
+    // debugPrint(response.toString());
+    //
+    // return scraper.parseSearchResults(response);
+    // return [];
   }
 
   @override

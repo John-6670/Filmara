@@ -12,6 +12,7 @@ import '../../data/models/media/cast.dart';
 import '../../data/models/home/home_section.dart';
 
 import '../exceptions/app_exception.dart';
+import '../constants/app_constants.dart';
 
 import 'api_service.dart';
 
@@ -93,6 +94,79 @@ class ScraperService {
         type: ExceptionType.unknown,
         originalError: e,
       );
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> postJson(
+      String url, {
+        Map<String, dynamic>? data,
+      }) async {
+    try {
+      final response = await _dio.post(
+        url,
+        data: data,
+        options: Options(
+          headers: {
+            'Content-Type': 'application/json',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200) {
+        return List<Map<String, dynamic>>.from(
+          response.data.map(
+                (item) => Map<String, dynamic>.from(item),
+          ),
+        );
+      } else if (response.statusCode == 404) {
+        throw AppException(
+          'محتوا یافت نشد',
+          type: ExceptionType.notFound,
+        );
+      } else if (response.statusCode! >= 500) {
+        throw AppException(
+          'مشکل از سمت سرور',
+          type: ExceptionType.server,
+        );
+      } else {
+        throw AppException(
+          'خطا در ارسال درخواست (${response.statusCode})',
+          type: ExceptionType.server,
+        );
+      }
+    } on DioException catch (e) {
+      switch (e.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.receiveTimeout:
+        case DioExceptionType.sendTimeout:
+          throw AppException(
+            'اتصال زمان‌بر شد. دوباره تلاش کنید.',
+            type: ExceptionType.timeout,
+            originalError: e,
+          );
+
+        case DioExceptionType.connectionError:
+        case DioExceptionType.badCertificate:
+          throw AppException(
+            'اتصال اینترنت خود را بررسی کنید.',
+            type: ExceptionType.network,
+            originalError: e,
+          );
+
+        case DioExceptionType.badResponse:
+          throw AppException(
+            'خطا در پاسخ سرور',
+            type: ExceptionType.server,
+            originalError: e,
+          );
+
+        default:
+          throw AppException(
+            'خطایی رخ داده است',
+            type: ExceptionType.unknown,
+            originalError: e,
+          );
+      }
     }
   }
 
@@ -194,6 +268,58 @@ class ScraperService {
     }
 
     return sections;
+  }
+
+  List<Media> parseSearchResults(List<dynamic> jsonList) {
+    return jsonList.map((item) {
+      return Media(
+        title: _cleanHtml(item['title'] ?? ''),
+        posterUrl: null,
+        year: item['year']?.toString(),
+        rating: item['rating']?.toString(),
+        subtitle: item['is_hardsub'] ?? false,
+        doubled: item['is_dubbled'] ?? false,
+        url: '${AppConstants.baseurl}${item['url'] ?? ''}',
+        type: _parseType(item),
+      );
+    }).toList();
+  }
+
+  Future<List<Media>?> parseSearch(String html) async {
+    final document = parse(html);
+    
+    final posts = document.querySelector('.posts');
+    if (posts == null) return null;
+    final articles = posts.querySelectorAll('.entry');
+    
+    final List<Media> mediaList = [];
+
+    for (final media in articles) {
+      final title = media.querySelector('.entry-title')?.text.trim();
+      final urlHolder = media.querySelector('.stretched-link');
+      if (urlHolder == null) continue;
+      final url = urlHolder.attributes['href'];
+
+      final figure = media.querySelector('figure');
+      final posterLazy = figure?.querySelector('.attachment-thumbnail')?.attributes['data-splide-lazy'];
+      final poster = figure?.querySelector('.attachment-thumbnail')?.attributes['src'];
+      final yearText = media.querySelectorAll('.entry-meta span').last.text.trim();
+
+
+      mediaList.add(
+        Media(
+            title: title ?? '',
+            url: url ?? '',
+            posterUrl: posterLazy ?? poster,
+            year: yearText.isNotEmpty ? yearText : null,
+            rating: media.querySelector('.entry-meta strong')?.text.trim(),
+            subtitle: media.querySelector('.entry-icons i[title="زیرنویس چسبیده"]') != null,
+            doubled: media.querySelector('.entry-icons i[title="دوبله فارسی"]') != null
+        )
+      );
+    }
+    
+    return mediaList;
   }
 
   Future<MediaDetail> parseMediaDetails(String html, String url) async {
@@ -482,5 +608,23 @@ class ScraperService {
     if (result.endsWith("'")) result = result.substring(0, result.length-1);
 
     return result;
+  }
+
+  String _cleanHtml(String text) {
+    return text
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll('&#8217;', "'")
+        .trim();
+  }
+
+
+  String _parseType(Map<String, dynamic> item) {
+    final type = item['type'];
+
+    if (type == 'series') {
+      return 'series';
+    }
+
+    return 'movie';
   }
 }
