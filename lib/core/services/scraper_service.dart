@@ -293,15 +293,10 @@ class ScraperService {
       jsonList.map((item) async {
         final url = '${AppConstants.baseurl}${item['url'] ?? ''}';
         final html = await fetchHtml(url);
-        debugPrint('fetch done');
-        debugPrint(html);
-
         final document = parse(html);
-        debugPrint('hi');
+
         final headerContainer = document.querySelector('.wrapper');
         final poster = headerContainer?.querySelector('.wp-post-image')?.attributes['src'];
-
-        debugPrint(poster ?? 'not found');
 
         return Media(
           title: _cleanHtml(item['title'] ?? ''),

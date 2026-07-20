@@ -75,7 +75,6 @@ class MediaRepositoryImpl implements MediaRepository {
         'Accept': '*/*',
       },
     );
-    // debugPrint(response.toString());
 
     final homeSearchResult = await scraper.parseSearchResults(response);
 
