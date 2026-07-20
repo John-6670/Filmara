@@ -111,17 +111,9 @@ class ScraperService {
           headers: headers,
         ),
       );
-      // debugPrint('Response Got');
-      // debugPrint('Status: ${response.statusCode}');
-      // debugPrint('Response: ${response?.data}');
-      // debugPrint('Headers: ${response?.headers}');
 
       if (response.statusCode == 200) {
         try {
-          // debugPrint('Data type: ${response.data.runtimeType}');
-          // debugPrint('Data: ${response.data.toString()}');
-
-          // debugPrint(response.data);
           return List<Map<String, dynamic>>.from(
             response.data.map(
                   (item) => Map<String, dynamic>.from(item),
@@ -593,7 +585,6 @@ class ScraperService {
 
         final url = li.querySelector('a')?.attributes['href'];
         final kmLink = _extractUrl(li.querySelectorAll('a').last.attributes['onclick'] ?? '');
-        debugPrint(kmLink);
 
         if (url != null) {
           links.add(
@@ -627,7 +618,6 @@ class ScraperService {
   }
 
   String? _extractUrl(String input) {
-    debugPrint(input);
     if (input.length <= 'handleDownloadClick('');return false;'.length)
       return null;
 

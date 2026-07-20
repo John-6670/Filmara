@@ -1,3 +1,4 @@
+import 'package:filmara/data/models/media/media_detail.dart';
 import 'package:filmara/presentation/widgets/details/genres_section.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -106,7 +107,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           );
         }
 
-        if (provider.detail == null && isLoading!) {
+        if (provider.detail == null && !isLoading) {
           return const Scaffold(
             body: Center(
               child: CircularProgressIndicator(),
@@ -114,7 +115,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           );
         }
 
-        final media = provider.detail!;
+        var media = MediaDetail(title: 'nothing', url: '/nothing');
+        try {
+          media = provider.detail!;
+        } catch (e) {
+          debugPrint('media not loaded yet');
+        }
         return Scaffold(
           body: CustomScrollView(
             slivers: [
