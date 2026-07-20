@@ -99,25 +99,39 @@ class ScraperService {
 
   Future<List<Map<String, dynamic>>> postJson(
       String url, {
-        Map<String, dynamic>? data,
+        dynamic data,
+        Map<String, String>? headers,
       }) async {
     try {
+      debugPrint('trying to connect to $url with data: $data and headers: $headers');
       final response = await _dio.post(
         url,
         data: data,
         options: Options(
-          headers: {
-            'Content-Type': 'application/json',
-          },
+          headers: headers,
         ),
       );
+      // debugPrint('Response Got');
+      // debugPrint('Status: ${response.statusCode}');
+      // debugPrint('Response: ${response?.data}');
+      // debugPrint('Headers: ${response?.headers}');
 
       if (response.statusCode == 200) {
-        return List<Map<String, dynamic>>.from(
-          response.data.map(
-                (item) => Map<String, dynamic>.from(item),
-          ),
-        );
+        try {
+          // debugPrint('Data type: ${response.data.runtimeType}');
+          // debugPrint('Data: ${response.data.toString()}');
+
+          // debugPrint(response.data);
+          return List<Map<String, dynamic>>.from(
+            response.data.map(
+                  (item) => Map<String, dynamic>.from(item),
+            ),
+          );
+        } catch (e, st) {
+          debugPrint('Error: $e');
+          debugPrint('$st');
+          rethrow;
+        }
       } else if (response.statusCode == 404) {
         throw AppException(
           'محتوا یافت نشد',
@@ -135,6 +149,10 @@ class ScraperService {
         );
       }
     } on DioException catch (e) {
+      debugPrint('Status: ${e.response?.statusCode}');
+      debugPrint('Response: ${e.response?.data}');
+      debugPrint('Headers: ${e.response?.headers}');
+      debugPrint('exception type: ${e.type}');
       switch (e.type) {
         case DioExceptionType.connectionTimeout:
         case DioExceptionType.receiveTimeout:
@@ -270,19 +288,33 @@ class ScraperService {
     return sections;
   }
 
-  List<Media> parseSearchResults(List<dynamic> jsonList) {
-    return jsonList.map((item) {
-      return Media(
-        title: _cleanHtml(item['title'] ?? ''),
-        posterUrl: null,
-        year: item['year']?.toString(),
-        rating: item['rating']?.toString(),
-        subtitle: item['is_hardsub'] ?? false,
-        doubled: item['is_dubbled'] ?? false,
-        url: '${AppConstants.baseurl}${item['url'] ?? ''}',
-        type: _parseType(item),
-      );
-    }).toList();
+  Future<List<Media>> parseSearchResults(List<dynamic> jsonList) async {
+    return Future.wait(
+      jsonList.map((item) async {
+        final url = '${AppConstants.baseurl}${item['url'] ?? ''}';
+        final html = await fetchHtml(url);
+        debugPrint('fetch done');
+        debugPrint(html);
+
+        final document = parse(html);
+        debugPrint('hi');
+        final headerContainer = document.querySelector('.wrapper');
+        final poster = headerContainer?.querySelector('.wp-post-image')?.attributes['src'];
+
+        debugPrint(poster ?? 'not found');
+
+        return Media(
+          title: _cleanHtml(item['title'] ?? ''),
+          posterUrl: poster,
+          year: item['year']?.toString(),
+          rating: item['rating']?.toString(),
+          subtitle: item['is_hardsub'] ?? false,
+          doubled: item['is_dubbled'] ?? false,
+          url: url,
+          type: _parseType(item),
+        );
+      }),
+    );
   }
 
   Future<List<Media>?> parseSearch(String html) async {

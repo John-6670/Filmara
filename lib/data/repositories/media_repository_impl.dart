@@ -1,6 +1,7 @@
-import 'media_repository.dart';
-
 import 'package:flutter/foundation.dart';
+import 'package:dio/dio.dart';
+
+import 'media_repository.dart';
 
 import '../models/media/media.dart';
 import '../models/media/media_detail.dart';
@@ -60,16 +61,25 @@ class MediaRepositoryImpl implements MediaRepository {
   @override
   Future<List<Media>> searchMedia(String query) async {
     final html = await scraper.fetchHtml('${AppConstants.baseurl}/?s=$query');
-    return await scraper.parseSearch(html) ?? [];
+    final basicSearchResult = await scraper.parseSearch(html) ?? [];
 
-    // final response = await scraper.postJson(
-    //   '${AppConstants.baseurl}/quick-search/',
-    //   data: {'q': query}
-    // );
+    final response = await scraper.postJson(
+      '${AppConstants.baseurl}/quick-search',
+      data: {
+        'q': query,
+        'sort': 'modified_at:desc',
+      },
+      headers: {
+        'Content-Type': Headers.formUrlEncodedContentType,
+        'X-Requested-With': 'XMLHttpRequest',
+        'Accept': '*/*',
+      },
+    );
     // debugPrint(response.toString());
-    //
-    // return scraper.parseSearchResults(response);
-    // return [];
+
+    final homeSearchResult = await scraper.parseSearchResults(response);
+
+    return [...homeSearchResult, ...basicSearchResult];
   }
 
   @override
