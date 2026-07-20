@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../providers/home_provider.dart';
 import '../../widgets/home/movie_card.dart';
 import '../../widgets/app_snackbar.dart';
+import '../../widgets/skeletons.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -41,8 +42,32 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context, provider, child) {
 
           if (provider.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(),
+            return SingleChildScrollView(
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.all(16),
+                      child: TextSkeleton(width: 160, height: 28),
+                    ),
+                    SizedBox(
+                      height: (screenHeight * 0.32).clamp(240.0, 320.0),
+                      child: ListView.builder(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        itemCount: 6,
+                        itemBuilder: (_, __) => const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 8),
+                          child: MovieCardSkeleton(),
+                        ),
+                      ),
+                    ),
+                    ...List.generate(3, (index) => _buildSectionSkeleton(screenHeight)),
+                  ],
+                ),
+              ),
             );
           }
 
@@ -196,6 +221,31 @@ class _HomeScreenState extends State<HomeScreen> {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildSectionSkeleton(double screenHeight) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: TextSkeleton(width: 180, height: 26),
+        ),
+        SizedBox(
+          height: (screenHeight * 0.32).clamp(240.0, 320.0),
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            itemCount: 8,
+            itemBuilder: (_, __) => const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: MovieCardSkeleton(),
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+      ],
     );
   }
 }

@@ -1,17 +1,37 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:shimmer/shimmer.dart';
 
 import '../../../data/models/media/media_detail.dart';
 
 class DetailBackdrop extends StatelessWidget {
   final MediaDetail movie;
+  final bool isLoading;
 
-  const DetailBackdrop({super.key, required this.movie});
+  const DetailBackdrop({
+    super.key,
+    required this.movie,
+    this.isLoading = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final appBarColor = Theme.of(context).appBarTheme.backgroundColor ??
-        Theme.of(context).colorScheme.surface;
+    if (isLoading) {
+      return SliverAppBar(
+        expandedHeight: 250,
+        pinned: true,
+        automaticallyImplyLeading: false,
+        toolbarHeight: 60,
+        leading: const SizedBox(), // or back button
+        flexibleSpace: FlexibleSpaceBar(
+          background: Shimmer.fromColors(
+            baseColor: Colors.grey[850]!,
+            highlightColor: Colors.grey[700]!,
+            child: Container(color: Colors.grey[900]),
+          ),
+        ),
+      );
+    }
 
     return SliverAppBar(
       expandedHeight: 250,

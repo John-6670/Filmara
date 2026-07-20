@@ -2,13 +2,50 @@ import 'package:flutter/material.dart';
 
 import '../../../data/models/media/cast.dart';
 
+import '../skeletons.dart';
+
 class DetailCast extends StatelessWidget {
   final List<Cast> cast;
+  final bool isLoading;
 
-  const DetailCast({super.key, required this.cast});
+  const DetailCast({
+    super.key,
+    required this.cast,
+    this.isLoading = true
+  });
 
   @override
   Widget build(BuildContext context) {
+    if (isLoading) {
+      return Directionality(
+        textDirection: TextDirection.rtl,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const TextSkeleton(width: 130, height: 26),
+            const SizedBox(height: 16),
+            SizedBox(
+              height: 170,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                itemCount: 6,
+                itemBuilder: (_, __) => const Padding(
+                  padding: EdgeInsets.only(right: 16),
+                  child: Column(
+                    children: [
+                      CircleAvatar(radius: 42, backgroundColor: Colors.grey),
+                      SizedBox(height: 8),
+                      TextSkeleton(width: 70, height: 14),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          ],
+        ),
+      );
+    }
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Column(

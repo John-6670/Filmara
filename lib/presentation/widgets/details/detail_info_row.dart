@@ -3,20 +3,52 @@ import 'package:flutter/material.dart';
 
 import '../../../../data/models/media/media_detail.dart';
 import '../../../../data/models/media/series_detail.dart';
+
+import '../skeletons.dart';
+
 import 'meta_badge.dart';
 
 class DetailInfoRow extends StatelessWidget {
   final MediaDetail movie;
+  final bool isLoading;
 
   const DetailInfoRow({
     super.key,
     required this.movie,
+    this.isLoading = true
   });
 
   @override
   Widget build(BuildContext context) {
-    String subtitle = '';
+    if (isLoading) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          PosterSkeleton(width: 150, height: 220, borderRadius: 20),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextSkeleton(height: 32, width: 240),
+                const SizedBox(height: 12),
+                TextSkeleton(height: 18, width: 160),
+                const SizedBox(height: 20),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 12,
+                  children: List.generate(
+                    4, (_) => TextSkeleton(width: 80, height: 34),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
 
+    String subtitle = '';
     if (movie.year != null) {
       subtitle += movie.year!;
     }

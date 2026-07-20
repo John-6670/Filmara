@@ -61,13 +61,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Widget build(BuildContext context) {
     return Consumer<DetailProvider>(
       builder: (context, provider, child) {
-        if (provider.isLoading) {
-          return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(),
-            ),
-          );
-        }
+        final isLoading = provider.isLoading;
 
         if (provider.error != null) {
           return Scaffold(
@@ -112,7 +106,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           );
         }
 
-        if (provider.detail == null) {
+        if (provider.detail == null && isLoading!) {
           return const Scaffold(
             body: Center(
               child: CircularProgressIndicator(),
@@ -121,11 +115,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         }
 
         final media = provider.detail!;
-
         return Scaffold(
           body: CustomScrollView(
             slivers: [
-              DetailBackdrop(movie: media),
+              DetailBackdrop(movie: media, isLoading: isLoading),
 
               SliverToBoxAdapter(
                 child: Padding(
@@ -134,7 +127,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     crossAxisAlignment:
                     CrossAxisAlignment.start,
                     children: [
-                      DetailInfoRow(movie: media),
+                      DetailInfoRow(movie: media, isLoading: isLoading),
 
                       const SizedBox(height: 24),
 
@@ -149,6 +142,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         textDirection: TextDirection.rtl,
                         child: GenresSection(
                           genres: media.genres,
+                          isLoading: isLoading,
                         ),
                       ),
 
@@ -156,12 +150,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
                       DetailDescription(
                         synopsis: media.synopsis,
+                        isLoading: isLoading,
                       ),
 
                       const SizedBox(height: 28),
 
                       DetailCast(
                         cast: media.cast,
+                        isLoading: isLoading,
                       ),
                     ],
                   ),
