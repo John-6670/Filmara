@@ -39,12 +39,17 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/icon/icon.jpg
+    - assets/icon/
 
 
 flutter_launcher_icons:
   android: true
   image_path: "assets/icon/icon.jpg"
+
+  windows:
+    generate: true
+    image_path: "assets/icon/icon.png"
+    icon_size: 256
 
 
 flutter_native_splash:
