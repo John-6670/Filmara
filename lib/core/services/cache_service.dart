@@ -9,12 +9,18 @@ import '../../data/models/media/series_detail.dart';
 class CacheService {
   static const homeBox = 'home_cache';
   static const detailBox = 'detail_cache';
+  static const watchedBox = 'user_watched';
+  static const watchlistBox = 'user_watchlist';
+  static const favoritesBox = 'user_favorites';
 
   Future<void> init() async {
     await Hive.initFlutter();
 
     await Hive.openBox(homeBox);
     await Hive.openBox(detailBox);
+    await Hive.openBox(watchedBox);
+    await Hive.openBox(watchlistBox);
+    await Hive.openBox(favoritesBox);
   }
 
   Future<void> forceClear() async {

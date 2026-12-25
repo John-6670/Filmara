@@ -3,6 +3,7 @@ import 'package:provider/single_child_widget.dart';
 
 import '../core/services/cache_service.dart';
 import '../core/services/scraper_service.dart';
+import '../core/services/user_activity_service.dart';
 
 import '../data/repositories/media_repository.dart';
 import '../data/repositories/media_repository_impl.dart';
@@ -11,9 +12,10 @@ import '../presenters/home_presenter.dart';
 import '../presenters/detail_presenter.dart';
 import '../presenters/search_presenter.dart';
 
-import '../providers/home_provider.dart';
-import '../providers/detail_provider.dart';
-import '../providers/search_provider.dart';
+import 'home_provider.dart';
+import 'detail_provider.dart';
+import 'search_provider.dart';
+import '../providers/user_activity_provider.dart';
 
 
 final List<SingleChildWidget> appProviders = [
@@ -24,6 +26,12 @@ final List<SingleChildWidget> appProviders = [
 
   Provider<ScraperService>(
     create: (_) => ScraperService(),
+  ),
+
+  Provider<UserActivityService>(
+    create: (context) => UserActivityService(
+      cache: context.read<CacheService>(),
+    ),
   ),
 
   // Repositories
@@ -63,7 +71,8 @@ final List<SingleChildWidget> appProviders = [
 
   ChangeNotifierProvider<DetailProvider>(
     create: (context) => DetailProvider(
-      context.read<DetailPresenter>()
+      context.read<DetailPresenter>(),
+      userActivityService: context.read<UserActivityService>(),
     ),
   ),
 
@@ -71,5 +80,11 @@ final List<SingleChildWidget> appProviders = [
       create: (context) => SearchProvider(
         context.read<SearchPresenter>()
       )
-  )
+  ),
+
+  ChangeNotifierProvider<UserActivityProvider>(
+    create: (context) => UserActivityProvider(
+      context.read<UserActivityService>(),
+    ),
+  ),
 ];

@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+CLAUDE.md
+PLAN.md
+API_DOCS.md
