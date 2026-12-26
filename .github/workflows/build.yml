@@ -1,0 +1,160 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Build Android APKs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Determine version label
+        id: version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          else
+            VER=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+            echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure Android signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+          cat <<EOF > android/key.properties
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Universal APK
+        run: flutter build apk --release
+
+      - name: Build ARMv8 APK
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+
+      - name: Collect APK artifacts
+        run: |
+          mkdir -p dist
+          TAG="${{ steps.version.outputs.tag }}"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/Filmara-${TAG}-Universal.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/Filmara-${TAG}-Armv8a.apk"
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apks
+          path: dist/*.apk
+
+  build-windows:
+    name: Build Windows
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Determine version label
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $tag = $env:GITHUB_REF -replace '^refs/tags/', ''
+          } else {
+            $line = (Get-Content pubspec.yaml | Select-String '^version:\s*(\S+)').Matches.Groups[1].Value
+            $ver = $line.Split('+')[0]
+            $tag = "v$ver"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $tag = "${{ steps.version.outputs.tag }}"
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "dist\Filmara-$tag-windows-x64-portable.zip" -Force
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-portable
+          path: dist/*.zip
+
+  release:
+    name: Create GitHub Release
+    needs: [build-android, build-windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Android artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apks
+          path: release-assets
+
+      - name: Download Windows artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-portable
+          path: release-assets
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Filmara ${{ github.ref_name }}
+          generate_release_notes: true
+          make_latest: true
+          files: release-assets/*
+          body: |
+            ### 📥 Download
+
+            | System | Download |
+            | :--- | :--- |
+            | **Android** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Filmara-${{ github.ref_name }}-Universal.apk) <br> [![APK ARMv8](https://img.shields.io/badge/APK-ARMv8-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Filmara-${{ github.ref_name }}-Armv8a.apk) |
+            | **Windows** | [![Portable x64](https://img.shields.io/badge/Portable-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Filmara-${{ github.ref_name }}-windows-x64-portable.zip) |
