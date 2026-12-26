@@ -8,7 +8,7 @@
 
 ![Version](https://img.shields.io/badge/version-3.0.0%2B4-E5A93C?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-Material%203-02569B?style=flat-square&logo=flutter&logoColor=white)
-![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Android%20TV%20%7C%20Windows-34C77B?style=flat-square)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20iOS-34C77B?style=flat-square)
 
 [فارسی](README.md) | **English**
 
@@ -44,8 +44,8 @@ All movie and series metadata, details, and download links in Filmara are fetche
 ## Supported Platforms
 
 - **Android** (min SDK 24)
-- **Android TV** (Universal APK)
 - **Windows** (responsive desktop window)
+- **iOS** (unsigned `.ipa`, installable via sideloading tools)
 
 ## Tech Stack
 
@@ -92,8 +92,10 @@ Download the latest release of **Filmara** for your platform from the table belo
 | System | Download |
 | :--- | :--- |
 | **Android** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Universal.apk) <br> [![APK ARMv8](https://img.shields.io/badge/APK-ARMv8-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Armv8a.apk) |
-| **Android TV** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Universal.apk) |
 | **Windows** | [![Setup x64](https://img.shields.io/badge/Setup-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-3.0.0-windows-x64-setup.exe) <br> [![Portable x64](https://img.shields.io/badge/Portable-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-3.0.0-windows-x64-portable.zip) |
+| **iOS** | [![IPA Unsigned](https://img.shields.io/badge/IPA-Unsigned-333333?style=flat-square&logo=apple&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-v3.0.0-iOS-unsigned.ipa) |
+
+> **iOS Security & Sideloading Note:** The `.ipa` file is **unsigned**. To install it, you must use a sideloading app such as **AltStore** or **SideStore**. Although issues with an Apple ID after sideloading are super rare, any issue that happens to your Apple ID in the future is strictly at your own risk, and the developer takes no responsibility.
 
 ### Building from Source (Optional)
 

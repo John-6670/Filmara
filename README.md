@@ -8,7 +8,7 @@
 
 ![Version](https://img.shields.io/badge/version-3.0.0%2B4-E5A93C?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-Material%203-02569B?style=flat-square&logo=flutter&logoColor=white)
-![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Android%20TV%20%7C%20Windows-34C77B?style=flat-square)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20iOS-34C77B?style=flat-square)
 
 **فارسی** | [English](README.en.md)
 
@@ -46,8 +46,8 @@
 ## پلتفرم‌های پشتیبانی‌شده
 
 - **اندروید** (حداقل SDK 24)
-- **اندروید تی‌وی (Android TV)** (با نسخهٔ Universal)
 - **ویندوز** (پنجرهٔ دسکتاپ واکنش‌گرا)
+- **iOS** (نسخهٔ بدون امضا / Unsigned `.ipa` قابل نصب با ابزارهای Sideload)
 
 ## فناوری‌ها و کتابخانه‌های اصلی
 
@@ -100,10 +100,12 @@ lib/
 | System | Download |
 | :--- | :--- |
 | **Android** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Universal.apk) <br> [![APK ARMv8](https://img.shields.io/badge/APK-ARMv8-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Armv8a.apk) |
-| **Android TV** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Universal.apk) |
 | **Windows** | [![Setup x64](https://img.shields.io/badge/Setup-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-3.0.0-windows-x64-setup.exe) <br> [![Portable x64](https://img.shields.io/badge/Portable-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-3.0.0-windows-x64-portable.zip) |
+| **iOS** | [![IPA Unsigned](https://img.shields.io/badge/IPA-Unsigned-333333?style=flat-square&logo=apple&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-v3.0.0-iOS-unsigned.ipa) |
 
 <div dir="rtl">
+
+> **نکتهٔ امنیتی و نصب نسخهٔ iOS:** فایل `.ipa` بدون امضا (Unsigned) است و برای نصب آن باید از ابزارهای Sideload مانند **AltStore** یا **SideStore** استفاده کنید. هرچند بروز مشکل برای Apple ID پس از sideload بسیار نادر است، اما مسئولیت هرگونه مشکل احتمالی در آینده برای حساب Apple ID کاملاً بر عهدهٔ خود کاربر است و توسعه‌دهنده هیچ مسئولیتی در این قبال ندارد.
 
 ### ساخت برنامه از سورس (اختیاری)
 
