@@ -2,28 +2,41 @@ import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
 import '../core/network/f2m_client.dart';
+import '../core/services/app_settings_service.dart';
 import '../core/services/cache_service.dart';
+import '../core/services/download_manager_service.dart';
 import '../core/services/f2m_api_service.dart';
+import '../core/services/series_update_service.dart';
 import '../core/services/user_activity_service.dart';
 
 import '../data/repositories/media_repository.dart';
 import '../data/repositories/media_repository_impl.dart';
 
-import '../presenters/home_presenter.dart';
 import '../presenters/detail_presenter.dart';
+import '../presenters/home_presenter.dart';
 import '../presenters/search_presenter.dart';
 
-import 'home_provider.dart';
+import 'app_settings_provider.dart';
+import 'browse_provider.dart';
 import 'detail_provider.dart';
-import 'search_provider.dart';
+import 'download_provider.dart';
+import 'home_provider.dart';
 import 'person_provider.dart';
-import '../providers/user_activity_provider.dart';
-
+import 'search_provider.dart';
+import 'user_activity_provider.dart';
 
 final List<SingleChildWidget> appProviders = [
   // Services
   Provider<CacheService>(
     create: (_) => CacheService(),
+  ),
+
+  Provider<AppSettingsService>(
+    create: (_) => AppSettingsService(),
+  ),
+
+  Provider<DownloadManagerService>(
+    create: (_) => DownloadManagerService(),
   ),
 
   Provider<F2mClient>(
@@ -50,6 +63,12 @@ final List<SingleChildWidget> appProviders = [
     ),
   ),
 
+  Provider<SeriesUpdateService>(
+    create: (context) => SeriesUpdateService(
+      repository: context.read<MediaRepository>(),
+    ),
+  ),
+
   // Presenters
   Provider<HomePresenter>(
     create: (context) => HomePresenter(
@@ -59,21 +78,33 @@ final List<SingleChildWidget> appProviders = [
 
   Provider<DetailPresenter>(
     create: (context) => DetailPresenter(
-      context.read<MediaRepository>()
+      context.read<MediaRepository>(),
     ),
   ),
 
   Provider<SearchPresenter>(
     create: (context) => SearchPresenter(
-        context.read<MediaRepository>()
+      context.read<MediaRepository>(),
     ),
   ),
 
   // Providers
+  ChangeNotifierProvider<AppSettingsProvider>(
+    create: (context) => AppSettingsProvider(
+      context.read<AppSettingsService>(),
+    ),
+  ),
+
+  ChangeNotifierProvider<DownloadProvider>(
+    create: (context) => DownloadProvider(
+      context.read<DownloadManagerService>(),
+    ),
+  ),
+
   ChangeNotifierProvider<HomeProvider>(
     create: (context) => HomeProvider(
       context.read<HomePresenter>(),
-      context.read<CacheService>()
+      context.read<CacheService>(),
     ),
   ),
 
@@ -85,14 +116,22 @@ final List<SingleChildWidget> appProviders = [
   ),
 
   ChangeNotifierProvider<SearchProvider>(
-      create: (context) => SearchProvider(
-        context.read<SearchPresenter>()
-      )
+    create: (context) => SearchProvider(
+      context.read<SearchPresenter>(),
+    ),
+  ),
+
+  ChangeNotifierProvider<BrowseProvider>(
+    create: (context) => BrowseProvider(
+      context.read<MediaRepository>(),
+    ),
   ),
 
   ChangeNotifierProvider<UserActivityProvider>(
     create: (context) => UserActivityProvider(
       context.read<UserActivityService>(),
+      seriesUpdateService: context.read<SeriesUpdateService>(),
+      mediaRepository: context.read<MediaRepository>(),
     ),
   ),
 

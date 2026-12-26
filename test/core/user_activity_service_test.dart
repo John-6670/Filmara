@@ -264,4 +264,49 @@ void main() {
     expect(await service.getWatchlist(), isEmpty);
     expect(await service.getFavorites(), isEmpty);
   });
+
+  test('removeWatchedMedia deletes movie or all episodes of a series only',
+      () async {
+    const movieUrl = 'https://www.f2mx.top/4492/el-camino/';
+    const otherMovieUrl = 'https://www.f2mx.top/100/dune/';
+    const seriesUrl = 'https://www.f2mx.top/series/breaking-bad/';
+
+    await service.markWatched(
+      mediaUrl: movieUrl,
+      postId: 4492,
+      mediaTitle: 'El Camino',
+      mediaType: 'movie',
+    );
+    await service.markWatched(
+      mediaUrl: otherMovieUrl,
+      postId: 100,
+      mediaTitle: 'Dune',
+      mediaType: 'movie',
+    );
+    await service.markWatched(
+      mediaUrl: seriesUrl,
+      postId: 637,
+      mediaTitle: 'Breaking Bad',
+      mediaType: 'series',
+      episodeId: 'S01E01',
+      totalEpisodes: 2,
+    );
+    await service.markWatched(
+      mediaUrl: seriesUrl,
+      postId: 637,
+      mediaTitle: 'Breaking Bad',
+      mediaType: 'series',
+      episodeId: 'S01E02',
+      totalEpisodes: 2,
+    );
+
+    await service.removeWatchedMedia(seriesUrl);
+    expect(await service.getSeriesProgressList(), isEmpty);
+    expect(await service.getWatchedMovies(), hasLength(2));
+
+    await service.removeWatchedMedia(movieUrl);
+    final remainingMovies = await service.getWatchedMovies();
+    expect(remainingMovies, hasLength(1));
+    expect(remainingMovies.first.mediaUrl, otherMovieUrl);
+  });
 }

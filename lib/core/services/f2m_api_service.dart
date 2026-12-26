@@ -12,15 +12,29 @@ class F2mApiService {
     int limit = 20,
     String? type,
     String? sort,
+    List<String>? genres,
+    List<String>? countries,
     bool? dubbed,
     String? minYear,
     String? maxYear,
   }) async {
+    final cleanedGenres = genres
+        ?.map((g) => g.trim())
+        .where((g) => g.isNotEmpty)
+        .toList();
+    final cleanedCountries = countries
+        ?.map((c) => c.trim())
+        .where((c) => c.isNotEmpty)
+        .toList();
     final body = <String, dynamic>{
       'limit': limit,
       if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
       if (type != null && type.trim().isNotEmpty) 'type': type.trim(),
       if (sort != null && sort.trim().isNotEmpty) 'sort': sort.trim(),
+      if (cleanedGenres != null && cleanedGenres.isNotEmpty)
+        'genres': cleanedGenres,
+      if (cleanedCountries != null && cleanedCountries.isNotEmpty)
+        'country': cleanedCountries,
       if (dubbed == true) 'dubbled': 1,
       if (minYear != null && minYear.trim().isNotEmpty) 'min_year': minYear.trim(),
       if (maxYear != null && maxYear.trim().isNotEmpty) 'max_year': maxYear.trim(),
@@ -72,6 +86,10 @@ class F2mApiService {
 
   Future<String> getPersonHtml(String urlOrPath) {
     return client.getText(urlOrPath);
+  }
+
+  Future<String> getHomeHtml() {
+    return client.getText('/');
   }
 
   Future<String?> getBackdropFromMedia(int postId, {int? excludeMediaId}) async {

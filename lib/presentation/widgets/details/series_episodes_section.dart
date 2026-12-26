@@ -49,6 +49,13 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
         seasons.isEmpty ? 0 : _selectedSeasonIndex.clamp(0, seasons.length - 1);
     final activeSeason = seasons.isNotEmpty ? seasons[clampedSeasonPos] : null;
 
+    final allEpisodeIds = seasons
+        .expand((s) => s.episodes)
+        .map((e) => e.episodeId)
+        .toList();
+    final allSeriesWatched = allEpisodeIds.isNotEmpty &&
+        allEpisodeIds.every(watchedSet.contains);
+
     final seasonWatchedCount = activeSeason == null
         ? 0
         : activeSeason.episodes
@@ -142,16 +149,56 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
                   ),
                 ),
                 const SizedBox(height: 9),
-                Text(
-                  totalEpisodes > 0
-                      ? '$watchedCount از $totalEpisodes قسمت تماشا شده'
-                      : (watchedCount > 0
-                          ? '$watchedCount قسمت تماشا شده'
-                          : 'هنوز قسمتی تماشا نکرده‌اید'),
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.inkSecondary,
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        totalEpisodes > 0
+                            ? '$watchedCount از $totalEpisodes قسمت تماشا شده'
+                            : (watchedCount > 0
+                                ? '$watchedCount قسمت تماشا شده'
+                                : 'هنوز قسمتی تماشا نکرده‌اید'),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.inkSecondary,
+                        ),
+                      ),
+                    ),
+                    if (seasons.isNotEmpty)
+                      TextButton.icon(
+                        key: const ValueKey('toggle_series_watched_button'),
+                        onPressed: () {
+                          activity.setSeriesWatched(
+                            series: widget.series,
+                            seasons: seasons,
+                            totalEpisodes: totalEpisodes,
+                            watched: !allSeriesWatched,
+                          );
+                        },
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          foregroundColor: allSeriesWatched
+                              ? AppColors.inkSecondary
+                              : AppColors.accent,
+                        ),
+                        icon: Icon(
+                          allSeriesWatched
+                              ? Icons.remove_done_rounded
+                              : Icons.done_all_rounded,
+                          size: 16,
+                        ),
+                        label: Text(
+                          allSeriesWatched
+                              ? 'حذف تیک کل سریال'
+                              : 'علامت‌گذاری کل سریال',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -219,6 +266,7 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
                     ),
                   ),
                   TextButton.icon(
+                    key: const ValueKey('toggle_season_watched_button'),
                     onPressed: () {
                       activity.setSeasonWatched(
                         series: widget.series,
@@ -239,7 +287,7 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
                       size: 18,
                     ),
                     label: Text(
-                      allSeasonWatched ? 'حذف تیک همه' : 'علامت‌گذاری همه',
+                      allSeasonWatched ? 'حذف تیک این فصل' : 'علامت‌گذاری این فصل',
                       style: const TextStyle(fontSize: 13),
                     ),
                   ),

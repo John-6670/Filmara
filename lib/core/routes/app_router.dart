@@ -2,7 +2,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/models/media/cast.dart';
 import '../../data/models/media/media.dart';
+import '../../presentation/screens/browse/browse_screen.dart';
 import '../../presentation/screens/details/movie_detail_screen.dart';
+import '../../presentation/screens/downloads/downloads_screen.dart';
 import '../../presentation/screens/home/home_screen.dart';
 import '../../presentation/screens/person/person_detail_screen.dart';
 import '../../presentation/screens/profile/profile_screen.dart';
@@ -50,6 +52,27 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const SettingsScreen(),
     ),
     GoRoute(
+      path: '/downloads',
+      name: 'downloads',
+      builder: (context, state) => const DownloadsScreen(),
+    ),
+    GoRoute(
+      path: '/browse',
+      name: 'browse',
+      builder: (context, state) {
+        final q = state.uri.queryParameters;
+        return BrowseScreen(
+          title: q['title'] ?? 'مرور عناوین',
+          type: q['type'],
+          sort: q['sort'],
+          dubbed: q['dubbed'] == '1' || q['dubbed'] == 'true',
+          genre: q['genre'],
+          minYear: q['minYear'],
+          maxYear: q['maxYear'],
+        );
+      },
+    ),
+    GoRoute(
       path: '/detail',
       name: 'movie-detail',
       builder: (context, state) {
@@ -57,6 +80,10 @@ final GoRouter appRouter = GoRouter(
         final title = state.uri.queryParameters['title'] ?? 'Movie';
         final postId = int.tryParse(state.uri.queryParameters['id'] ?? '');
         final type = state.uri.queryParameters['type'];
+        final autoOpenDownload =
+            state.uri.queryParameters['autoOpenDownload'] == 'true' ||
+                state.uri.queryParameters['autoOpenDownload'] == '1';
+        final targetSeason = state.uri.queryParameters['targetSeason'];
         final seedMedia = state.extra is Media ? state.extra as Media : null;
         return MovieDetailScreen(
           movieUrl: url,
@@ -64,6 +91,8 @@ final GoRouter appRouter = GoRouter(
           postId: postId,
           type: type,
           seedMedia: seedMedia,
+          autoOpenDownload: autoOpenDownload,
+          targetSeason: targetSeason,
         );
       },
     ),

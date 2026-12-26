@@ -1,12 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/services/activity_transfer_codec.dart';
+import '../../../core/services/app_settings_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../providers/app_settings_provider.dart';
 import '../../../providers/user_activity_provider.dart';
 import '../../widgets/app_snackbar.dart';
 
@@ -113,9 +116,89 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _openPlayerPicker(
+    BuildContext context,
+    AppSettingsProvider settings,
+  ) async {
+    final chosen = await showModalBottomSheet<ExternalPlayerOption>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Container(
+          decoration: const BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            border: Border(top: BorderSide(color: AppColors.border)),
+          ),
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Text(
+                    'انتخاب پخش‌کننده پیش‌فرض',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.inkPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (final option in ExternalPlayerOption.values)
+                    ListTile(
+                      key: ValueKey('player_option_${option.storageValue}'),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      title: Text(
+                        option.labelFa,
+                        style: TextStyle(
+                          color: settings.externalPlayer == option
+                              ? AppColors.accent
+                              : AppColors.inkPrimary,
+                          fontWeight: settings.externalPlayer == option
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                        ),
+                      ),
+                      trailing: settings.externalPlayer == option
+                          ? const Icon(
+                              Icons.check_rounded,
+                              color: AppColors.accent,
+                            )
+                          : null,
+                      onTap: () => Navigator.pop(sheetContext, option),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (chosen != null) {
+      await settings.setExternalPlayer(chosen);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final activity = context.watch<UserActivityProvider>();
+    final settings = Provider.of<AppSettingsProvider?>(context);
     final totalTracked = activity.watchedHistory.length +
         activity.watchlist.length +
         activity.favorites.length;
@@ -131,6 +214,87 @@ class SettingsScreen extends StatelessWidget {
         body: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
           children: [
+            if (settings != null) ...[
+              const _SectionTitle(title: 'پخش و نمایش'),
+              const SizedBox(height: 10),
+              Container(
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: AppColors.border),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      key: const ValueKey('settings_auto_stream_trailer'),
+                      value: settings.autoStreamTrailer,
+                      onChanged: settings.setAutoStreamTrailer,
+                      activeThumbColor: AppColors.accent,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      title: const Text(
+                        'پخش خودکار تریلر',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.inkPrimary,
+                        ),
+                      ),
+                      subtitle: const Text(
+                        'پخش خودکار پیش‌نمایش در پس‌زمینه صفحه جزئیات فیلم و سریال',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.inkSecondary,
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppColors.border),
+                    SwitchListTile(
+                      key: const ValueKey('settings_trailer_start_muted'),
+                      value: settings.trailerStartMuted,
+                      onChanged: settings.autoStreamTrailer
+                          ? settings.setTrailerStartMuted
+                          : null,
+                      activeThumbColor: AppColors.accent,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      title: const Text(
+                        'شروع بی‌صدا تریلر',
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.inkPrimary,
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1, color: AppColors.border),
+                    _SettingsTile(
+                      key: const ValueKey('settings_external_player'),
+                      icon: Icons.play_circle_outline_rounded,
+                      iconColor: AppColors.accent,
+                      title: 'پخش‌کننده پیش‌فرض',
+                      subtitle: settings.externalPlayer.labelFa,
+                      onTap: () => _openPlayerPicker(context, settings),
+                    ),
+                    const Divider(height: 1, color: AppColors.border),
+                    _SettingsTile(
+                      key: const ValueKey('settings_downloads_page'),
+                      icon: Icons.download_rounded,
+                      iconColor: AppColors.watched,
+                      title: 'مدیریت دانلودها',
+                      subtitle: 'مشاهده فایل‌های در حال دانلود و تکمیل‌شده',
+                      onTap: () => context.push('/downloads'),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+            ],
             const _SectionTitle(title: 'انتقال فعالیت‌ها (کد QR)'),
             const SizedBox(height: 10),
             Container(
@@ -198,6 +362,27 @@ class SettingsScreen extends StatelessWidget {
                   fontSize: 12.5,
                   color: AppColors.inkSecondary,
                   height: 1.6,
+                ),
+              ),
+            ),
+            const SizedBox(height: 28),
+            Center(
+              child: Container(
+                key: const ValueKey('settings_version_label'),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: const Text(
+                  'فیلم آرا • نسخه V3',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.inkSecondary,
+                  ),
                 ),
               ),
             ),

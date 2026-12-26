@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/episode_utils.dart';
 import '../../../data/models/media/media.dart';
 import '../../../data/models/user/user_activity.dart';
 import '../../../providers/home_provider.dart';
@@ -78,13 +79,37 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final home = provider.homeData!;
-          final continueWatching =
-              context.watch<UserActivityProvider>().seriesProgressList;
+          final activity = context.watch<UserActivityProvider>();
+          final continueWatching = activity.continueWatchingList;
+          final newEpisodesMap = activity.newEpisodesBySeriesUrl;
+          final recommendations = provider.recommendations;
+
+          if (activity.watchedHistory.length + activity.favorites.length >= 3 &&
+              recommendations.isEmpty) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                provider.loadRecommendations(
+                  activity.watchedHistory,
+                  activity.favorites,
+                );
+                activity.checkForNewEpisodes();
+              }
+            });
+          } else if (activity.seriesProgressList.isNotEmpty) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                activity.checkForNewEpisodes();
+              }
+            });
+          }
 
           return RefreshIndicator(
             color: AppColors.accent,
             backgroundColor: AppColors.surfaceElevated,
-            onRefresh: provider.refresh,
+            onRefresh: () => provider.refresh(
+              watched: activity.watchedHistory,
+              favorites: activity.favorites,
+            ),
             child: Directionality(
               textDirection: TextDirection.rtl,
               child: CustomScrollView(
@@ -138,15 +163,69 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     SliverToBoxAdapter(
                       child: SizedBox(
-                        height: 112,
+                        height: 122,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           padding: const EdgeInsets.symmetric(horizontal: 20),
                           itemCount: continueWatching.length,
                           separatorBuilder: (_, _) => const SizedBox(width: 12),
                           itemBuilder: (context, index) {
+                            final progress = continueWatching[index];
                             return _ContinueWatchingCard(
-                              progress: continueWatching[index],
+                              progress: progress,
+                              newEpisodesCount:
+                                  newEpisodesMap[progress.mediaUrl] ?? 0,
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+
+                  // Personalized Recommendations rail (offline-first, >= 3 tracked)
+                  if (recommendations.isNotEmpty) ...[
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 26, 20, 12),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 4,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: AppColors.accent,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Text(
+                                'پیشنهاد برای شما',
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.inkPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: railHeight,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          itemCount: recommendations.length,
+                          separatorBuilder: (_, _) => const SizedBox(width: 12),
+                          itemBuilder: (context, index) {
+                            final media = recommendations[index];
+                            return MovieCard(
+                              movie: media,
+                              showQuickWatchToggle: true,
+                              onTap: () => _openMedia(context, media),
                             );
                           },
                         ),
@@ -181,6 +260,27 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                               ),
+                              TextButton.icon(
+                                onPressed: () => context.push(
+                                  section.seeAllUrl ??
+                                      '/browse?title=${Uri.encodeComponent(section.title)}',
+                                ),
+                                iconAlignment: IconAlignment.end,
+                                icon: const Icon(
+                                  Icons.chevron_left_rounded,
+                                  size: 18,
+                                  color: AppColors.accent,
+                                  textDirection: TextDirection.ltr,
+                                ),
+                                label: const Text(
+                                  'مشاهده همه',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: AppColors.accent,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -198,6 +298,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               final media = section.items[index];
                               return MovieCard(
                                 movie: media,
+                                showQuickWatchToggle: true,
                                 onTap: () => _openMedia(context, media),
                               );
                             },
@@ -606,14 +707,19 @@ class _HeroChip extends StatelessWidget {
 
 class _ContinueWatchingCard extends StatelessWidget {
   final SeriesProgress progress;
+  final int newEpisodesCount;
 
-  const _ContinueWatchingCard({required this.progress});
+  const _ContinueWatchingCard({
+    required this.progress,
+    this.newEpisodesCount = 0,
+  });
 
   @override
   Widget build(BuildContext context) {
     final barColor =
         progress.isCompleted ? AppColors.watched : AppColors.accent;
     final percent = (progress.progress * 100).round();
+    final nextEp = computeNextUnwatchedEpisode(progress);
 
     return Material(
       color: AppColors.surface,
@@ -627,7 +733,7 @@ class _ContinueWatchingCard extends StatelessWidget {
           '&type=series',
         ),
         child: Container(
-          width: 268,
+          width: 286,
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
@@ -639,7 +745,7 @@ class _ContinueWatchingCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
                 child: SizedBox(
                   width: 64,
-                  height: 92,
+                  height: 100,
                   child: (progress.mediaPoster != null &&
                           progress.mediaPoster!.isNotEmpty)
                       ? CachedNetworkImage(
@@ -670,28 +776,88 @@ class _ContinueWatchingCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      progress.mediaTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.inkPrimary,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            progress.mediaTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.inkPrimary,
+                            ),
+                          ),
+                        ),
+                        if (newEpisodesCount > 0) ...[
+                          const SizedBox(width: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.accentSoft,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: AppColors.accent.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            child: Text(
+                              '+$newEpisodesCount جدید',
+                              style: const TextStyle(
+                                color: AppColors.accent,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 4),
-                    if (progress.lastEpisodeLabel != null)
-                      Text(
-                        progress.lastEpisodeLabel!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          color: AppColors.inkSecondary,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            nextEp != null
+                                ? 'بعدی: ${nextEp.label}'
+                                : (progress.lastEpisodeLabel ?? ''),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.inkSecondary,
+                            ),
+                          ),
                         ),
-                      ),
-                    const SizedBox(height: 12),
+                        if (nextEp != null)
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 28,
+                              minHeight: 28,
+                            ),
+                            tooltip: 'پخش قسمت بعدی',
+                            icon: const Icon(
+                              Icons.play_circle_fill_rounded,
+                              color: AppColors.accent,
+                              size: 24,
+                            ),
+                            onPressed: () => context.push(
+                              '/detail?url=${Uri.encodeComponent(progress.mediaUrl)}'
+                              '&title=${Uri.encodeComponent(progress.mediaTitle)}'
+                              '&id=${progress.postId ?? ''}'
+                              '&type=series'
+                              '&autoOpenDownload=true'
+                              '&targetSeason=${Uri.encodeComponent(nextEp.seasonLabel ?? '')}',
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
                       child: TweenAnimationBuilder<double>(

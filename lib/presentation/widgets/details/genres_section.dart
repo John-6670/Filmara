@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../skeletons.dart';
@@ -62,22 +63,32 @@ class GenresSection extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: genres.map((genre) {
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
+              return Material(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Text(
-                  genre,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.inkPrimary,
-                    fontWeight: FontWeight.w500,
+                  onTap: () => context.push(
+                    '/browse?genre=${Uri.encodeComponent(genre)}'
+                    '&title=${Uri.encodeComponent(genre)}',
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Text(
+                      genre,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.inkPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ),
               );

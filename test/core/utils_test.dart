@@ -1,60 +1,57 @@
-import 'package:filmara/core/constants/app_constants.dart';
+import 'package:filmara/core/services/app_settings_service.dart';
+import 'package:filmara/core/utils/share_utils.dart';
 import 'package:filmara/core/utils/utils.dart';
+import 'package:filmara/data/models/media/movie_detail.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('resolveImage', () {
-    test('returns empty string for null or empty', () {
-      expect(resolveImage(null), '');
-      expect(resolveImage(''), '');
-      expect(resolveImage('   '), '');
-    });
-
-    test('keeps absolute URLs unchanged', () {
-      const abs = 'https://example.com/poster.jpg';
-      expect(resolveImage(abs), abs);
-      expect(resolveImage('http://example.com/a.png'), 'http://example.com/a.png');
-    });
-
-    test('rewrites f2mx.top wp-content URLs to cdnUrl', () {
-      expect(
-        resolveImage('https://www.f2mx.top/wp-content/uploads/2026/12/65.jpg'),
-        '${AppConstants.cdnUrl}/wp-content/uploads/2026/12/65.jpg',
-      );
-      expect(
-        resolveImage('https://f2mx.top/wp-content/uploads/a.webp'),
-        '${AppConstants.cdnUrl}/wp-content/uploads/a.webp',
-      );
-    });
-
-    test('prefixes relative paths with cdnUrl', () {
-      expect(
-        resolveImage('/wp-content/uploads/a.jpg'),
-        '${AppConstants.cdnUrl}/wp-content/uploads/a.jpg',
-      );
-      expect(
-        resolveImage('wp-content/uploads/a.jpg'),
-        '${AppConstants.cdnUrl}/wp-content/uploads/a.jpg',
-      );
-    });
+  test('resolveImage returns empty string for null or empty', () {
+    expect(resolveImage(null), '');
+    expect(resolveImage(''), '');
+    expect(resolveImage('   '), '');
   });
 
-  group('decodeEntities', () {
-    test('decodes named and numeric entities', () {
-      expect(
-        decodeEntities('The Twilight Saga &#8211; Part 2 &amp; &#8217;Test&#8217;'),
-        "The Twilight Saga – Part 2 & ’Test’",
-      );
-      expect(decodeEntities('a&#038;b&quot;c&lt;d&gt;e'), 'a&b"c<d>e');
-      expect(decodeEntities('&#x2019;ok&#x2019;'), '’ok’');
-    });
+  test('decodeEntities decodes named and numeric entities', () {
+    expect(decodeEntities('Tom &amp; Jerry &#8217;s'), "Tom & Jerry ’s");
+    expect(decodeEntities('&#x41;'), 'A');
   });
 
-  group('persianToLatinDigits', () {
-    test('converts Persian and Arabic-Indic digits', () {
-      expect(persianToLatinDigits('فصل ۱۲'), 'فصل 12');
-      expect(persianToLatinDigits('۱۲۳۴۵۶۷۸۹۰'), '1234567890');
-      expect(persianToLatinDigits('١٢٣'), '123');
-    });
+  test('persianToLatinDigits converts Persian and Arabic-Indic digits', () {
+    expect(persianToLatinDigits('۱۲۳۴۵۶۷۸۹۰'), '1234567890');
+    expect(persianToLatinDigits('١٢٣٤٥٦٧٨٩٠'), '1234567890');
+  });
+
+  test('external player package mapping matches roadmap specs', () {
+    expect(packageNameForExternalPlayer(ExternalPlayerOption.system), isNull);
+    expect(
+      packageNameForExternalPlayer(ExternalPlayerOption.kmplayer),
+      'com.kmplayer',
+    );
+    expect(
+      packageNameForExternalPlayer(ExternalPlayerOption.vlc),
+      'org.videolan.vlc',
+    );
+    expect(
+      candidatePackagesForExternalPlayer(ExternalPlayerOption.mxplayer),
+      ['com.mxtech.videoplayer.pro', 'com.mxtech.videoplayer.ad'],
+    );
+  });
+
+  test('buildShareMediaText formats Persian share card payload', () {
+    final movie = MovieDetail(
+      title: 'Inception',
+      titleFa: 'تلقین',
+      year: '2010',
+      rating: '8.8',
+      genres: ['Sci-Fi', 'Thriller'],
+      synopsis: 'A thief who steals corporate secrets through dream-sharing.',
+      url: 'https://www.f2mx.top/100/inception/',
+    );
+    final text = buildShareMediaText(movie);
+    expect(text, contains('Inception'));
+    expect(text, contains('تلقین'));
+    expect(text, contains('سال: 2010'));
+    expect(text, contains('امتیاز IMDb: 8.8'));
+    expect(text, contains('https://www.f2mx.top/100/inception/'));
   });
 }

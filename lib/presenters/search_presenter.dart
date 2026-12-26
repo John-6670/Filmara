@@ -12,8 +12,24 @@ class SearchPresenter {
   }
 
   Future<({List<Media> media, List<Cast> people})> searchAll(
-    String query,
-  ) async {
-    return await repository.searchAll(query);
+    String query, {
+    String? type,
+    String? sort,
+    String? genre,
+    String? country,
+    bool? dubbed,
+    String? minYear,
+    String? maxYear,
+  }) async {
+    return await repository.searchAll(
+      query,
+      type: type,
+      sort: sort,
+      genre: genre,
+      country: country,
+      dubbed: dubbed,
+      minYear: minYear,
+      maxYear: maxYear,
+    );
   }
 }

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/media/media_detail.dart';
 import '../../../../data/models/user/user_activity.dart';
+import '../../../../providers/download_provider.dart';
 import '../../../../providers/user_activity_provider.dart';
 import '../app_snackbar.dart';
 
@@ -34,6 +35,7 @@ class DetailActionButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final activity = context.watch<UserActivityProvider>();
+    final downloadProvider = Provider.of<DownloadProvider?>(context);
 
     final hasValidMedia =
         !isLoading && media.url.isNotEmpty && media.url != '/nothing';
@@ -42,6 +44,9 @@ class DetailActionButtons extends StatelessWidget {
         hasValidMedia && !isSeries && activity.isMovieWatched(media.url);
     final inWatchlist = hasValidMedia && activity.isInWatchlistSync(media.url);
     final isFavorite = hasValidMedia && activity.isFavoriteSync(media.url);
+    final activeForMedia = hasValidMedia
+        ? (downloadProvider?.activeTasksForMedia(media.url).length ?? 0)
+        : 0;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -66,12 +71,28 @@ class DetailActionButtons extends StatelessWidget {
                   height: 48,
                   child: OutlinedButton.icon(
                     onPressed: isLoading ? null : onDownloadPressed,
-                    icon: const Icon(Icons.download_rounded, size: 20),
-                    label: const Text('دانلود'),
+                    icon: Icon(
+                      activeForMedia > 0
+                          ? Icons.downloading_rounded
+                          : Icons.download_rounded,
+                      size: 20,
+                      color: activeForMedia > 0 ? AppColors.accent : null,
+                    ),
+                    label: Text(
+                      activeForMedia > 0
+                          ? 'در حال دانلود ($activeForMedia)'
+                          : 'دانلود',
+                    ),
                     style: OutlinedButton.styleFrom(
                       backgroundColor: AppColors.surfaceElevated,
-                      foregroundColor: AppColors.inkPrimary,
-                      side: const BorderSide(color: AppColors.border),
+                      foregroundColor: activeForMedia > 0
+                          ? AppColors.accent
+                          : AppColors.inkPrimary,
+                      side: BorderSide(
+                        color: activeForMedia > 0
+                            ? AppColors.accent.withValues(alpha: 0.65)
+                            : AppColors.border,
+                      ),
                     ),
                   ),
                 ),

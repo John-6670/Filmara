@@ -1,7 +1,9 @@
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/foundation.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../constants/app_constants.dart';
+import '../services/app_settings_service.dart';
 
 String resolveImage(String? p) {
   if (p == null) return '';
@@ -63,37 +65,87 @@ String persianToLatinDigits(String input) {
   return out;
 }
 
-Future<void> openInKMPlayer(String? videoUrl) async {
-  if (videoUrl == null) return;
+String? packageNameForExternalPlayer(ExternalPlayerOption player) {
+  switch (player) {
+    case ExternalPlayerOption.system:
+      return null;
+    case ExternalPlayerOption.kmplayer:
+      return 'com.kmplayer';
+    case ExternalPlayerOption.vlc:
+      return 'org.videolan.vlc';
+    case ExternalPlayerOption.mxplayer:
+      return 'com.mxtech.videoplayer.pro';
+  }
+}
+
+/// Returns the ordered list of Android package names to try for [player].
+List<String> candidatePackagesForExternalPlayer(ExternalPlayerOption player) {
+  switch (player) {
+    case ExternalPlayerOption.system:
+      return const [];
+    case ExternalPlayerOption.kmplayer:
+      return const ['com.kmplayer'];
+    case ExternalPlayerOption.vlc:
+      return const ['org.videolan.vlc'];
+    case ExternalPlayerOption.mxplayer:
+      return const [
+        'com.mxtech.videoplayer.pro',
+        'com.mxtech.videoplayer.ad',
+      ];
+  }
+}
+
+/// Opens [videoUrl] in the chosen external [player].
+/// Returns `true` if the requested player (or system handler on desktop/web)
+/// launched cleanly, or `false` if it had to fall back or failed.
+Future<bool> openInExternalPlayer(
+  String? videoUrl,
+  ExternalPlayerOption player,
+) async {
+  if (videoUrl == null || videoUrl.trim().isEmpty) return false;
+  final trimmed = videoUrl.trim();
 
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    try {
-      final intent = AndroidIntent(
-        action: 'android.intent.action.VIEW',
-        data: videoUrl,
-        package: 'com.kmplayer',
-        type: 'video/*',
-      );
-      await intent.launch();
-    } catch (e) {
+    final packages = candidatePackagesForExternalPlayer(player);
+    for (final pkg in packages) {
       try {
-        final parsed = Uri.parse(videoUrl);
-        final intentUri = Uri.parse(
-          'intent://${parsed.host}${parsed.path}#'
-          'Intent;action=android.intent.action.VIEW;'
-          'scheme=https;'
-          'type=video/*;'
-          'package=com.kmplayer;end;',
-        );
-
         final intent = AndroidIntent(
           action: 'android.intent.action.VIEW',
-          data: intentUri.toString(),
+          data: trimmed,
+          package: pkg,
+          type: 'video/*',
         );
         await intent.launch();
-      } catch (e2) {
-        debugPrint('Failed to launch KMPlayer: $e2');
+        return true;
+      } catch (e) {
+        debugPrint('Failed to launch $pkg: $e');
       }
     }
+
+    // Fallback to generic system video chooser
+    try {
+      final fallbackIntent = AndroidIntent(
+        action: 'android.intent.action.VIEW',
+        data: trimmed,
+        type: 'video/*',
+      );
+      await fallbackIntent.launch();
+      return player == ExternalPlayerOption.system;
+    } catch (e) {
+      debugPrint('Failed to launch system video chooser: $e');
+      return false;
+    }
   }
+
+  try {
+    final uri = Uri.parse(trimmed);
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (e) {
+    debugPrint('Failed to launch external URL: $e');
+    return false;
+  }
+}
+
+Future<void> openInKMPlayer(String? videoUrl) async {
+  await openInExternalPlayer(videoUrl, ExternalPlayerOption.kmplayer);
 }

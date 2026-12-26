@@ -3,10 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/services/cache_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/user/user_activity.dart';
+import '../../../../providers/download_provider.dart';
 import '../../../../providers/user_activity_provider.dart';
 import '../../widgets/app_snackbar.dart';
+import '../../widgets/profile/watch_insights_sheet.dart';
 
 enum _WatchedFilter { all, series, movies }
 
@@ -32,6 +35,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final activeDownloads =
+        Provider.of<DownloadProvider?>(context)?.activeCount ?? 0;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -80,6 +86,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             const Spacer(),
                             Material(
+                              key: const ValueKey('profile_downloads_button'),
+                              color: AppColors.surface,
+                              shape: const CircleBorder(
+                                side: BorderSide(color: AppColors.border),
+                              ),
+                              child: IconButton(
+                                icon: Badge.count(
+                                  count: activeDownloads,
+                                  isLabelVisible: activeDownloads > 0,
+                                  backgroundColor: AppColors.accent,
+                                  textColor: AppColors.canvas,
+                                  child: const Icon(
+                                    Icons.download_rounded,
+                                    color: AppColors.inkPrimary,
+                                    size: 21,
+                                  ),
+                                ),
+                                tooltip: 'دانلودها',
+                                onPressed: () => context.push('/downloads'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Material(
                               key: const ValueKey('profile_settings_button'),
                               color: AppColors.surface,
                               shape: const CircleBorder(
@@ -98,29 +127,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            _StatCard(
-                              label: 'فیلم دیده‌شده',
-                              value: '$moviesCount',
-                              icon: Icons.movie_outlined,
-                              accent: AppColors.accent,
-                            ),
-                            const SizedBox(width: 10),
-                            _StatCard(
-                              label: 'سریال',
-                              value: '$seriesCount',
-                              icon: Icons.tv_rounded,
-                              accent: AppColors.inkPrimary,
-                            ),
-                            const SizedBox(width: 10),
-                            _StatCard(
-                              label: 'قسمت دیده‌شده',
-                              value: '$episodesCount',
-                              icon: Icons.playlist_add_check_rounded,
-                              accent: AppColors.watched,
-                            ),
-                          ],
+                        InkWell(
+                          key: const ValueKey('profile_insights_trigger'),
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            final cache = Provider.of<CacheService?>(
+                                  context,
+                                  listen: false,
+                                ) ??
+                                CacheService();
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              backgroundColor: Colors.transparent,
+                              builder: (_) => WatchInsightsSheet(
+                                watchedHistory: provider.watchedHistory,
+                                seriesProgressList: provider.seriesProgressList,
+                                cacheService: cache,
+                              ),
+                            );
+                          },
+                          child: Row(
+                            children: [
+                              _StatCard(
+                                label: 'فیلم دیده‌شده',
+                                value: '$moviesCount',
+                                icon: Icons.movie_outlined,
+                                accent: AppColors.accent,
+                              ),
+                              const SizedBox(width: 10),
+                              _StatCard(
+                                label: 'سریال',
+                                value: '$seriesCount',
+                                icon: Icons.tv_rounded,
+                                accent: AppColors.inkPrimary,
+                              ),
+                              const SizedBox(width: 10),
+                              _StatCard(
+                                label: 'قسمت دیده‌شده',
+                                value: '$episodesCount',
+                                icon: Icons.playlist_add_check_rounded,
+                                accent: AppColors.watched,
+                              ),
+                            ],
+                          ),
                         ),
                         const SizedBox(height: 18),
 
@@ -170,6 +220,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           items: provider.watchlist,
                           emptyMessage: 'لیست تماشای شما خالی است',
                           emptyIcon: Icons.bookmark_border_rounded,
+                          listName: 'لیست تماشا',
+                          keyPrefix: 'watchlist',
                           onRemove: (item) =>
                               provider.removeFromWatchlist(item.mediaUrl),
                         ),
@@ -178,6 +230,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           items: provider.favorites,
                           emptyMessage: 'هیچ موردی به علاقه‌مندی‌ها اضافه نشده',
                           emptyIcon: Icons.favorite_border_rounded,
+                          listName: 'علاقه‌مندی‌ها',
+                          keyPrefix: 'favorites',
                           onRemove: (item) =>
                               provider.removeFromFavorites(item.mediaUrl),
                         ),
@@ -213,8 +267,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final visibleSeries = showSeries ? seriesList : const <SeriesProgress>[];
     final visibleMovies = showMovies ? moviesList : const <WatchedItem>[];
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 112),
+    final newEpisodesMap = provider.newEpisodesBySeriesUrl;
+    return RefreshIndicator(
+      color: AppColors.accent,
+      backgroundColor: AppColors.surfaceElevated,
+      onRefresh: () => provider.checkForNewEpisodes(force: true),
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 112),
       children: [
         // Filter chips
         Wrap(
@@ -274,7 +333,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ...visibleSeries.map(
             (series) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: _SeriesProgressTile(progress: series),
+              child: _SeriesProgressTile(
+                progress: series,
+                newEpisodesCount: newEpisodesMap[series.mediaUrl] ?? 0,
+                onDelete: () => _confirmAndDeleteWatchedSeries(
+                  context,
+                  provider,
+                  series,
+                ),
+              ),
             ),
           ),
         ],
@@ -299,7 +366,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: _WatchedMovieTile(
                 item: movie,
-                onToggle: () => _showToggleConfirmDialog(
+                onDelete: () => _confirmAndDeleteWatchedMovie(
                   context,
                   provider,
                   movie,
@@ -309,6 +376,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ],
+    ),
     );
   }
 
@@ -317,7 +385,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required List<WatchlistItem> items,
     required String emptyMessage,
     required IconData emptyIcon,
-    required Function(WatchlistItem) onRemove,
+    required String listName,
+    required String keyPrefix,
+    required Future<void> Function(WatchlistItem) onRemove,
   }) {
     if (items.isEmpty) {
       return _buildEmptyState(
@@ -343,7 +413,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final item = items[index];
         return _WatchlistCard(
           item: item,
-          onRemove: () => onRemove(item),
+          listName: listName,
+          keyPrefix: keyPrefix,
+          onRemove: () async {
+            final confirm = await _confirmDeleteDialog(
+              context,
+              title: 'حذف از $listName',
+              message:
+                  'آیا مطمئن هستید که می‌خواهید «${item.mediaTitle}» را از $listName حذف کنید؟',
+            );
+            if (confirm == true && context.mounted) {
+              await onRemove(item);
+              if (context.mounted) {
+                AppSnackBar.showInfo(
+                  context,
+                  'از $listName حذف شد',
+                  duration: const Duration(seconds: 2),
+                );
+              }
+            }
+          },
         );
       },
     );
@@ -388,12 +477,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Future<void> _showToggleConfirmDialog(
-    BuildContext context,
-    UserActivityProvider provider,
-    WatchedItem item,
-  ) async {
-    final confirm = await showDialog<bool>(
+  Future<bool?> _confirmDeleteDialog(
+    BuildContext context, {
+    required String title,
+    required String message,
+  }) {
+    return showDialog<bool>(
       context: context,
       builder: (context) => Directionality(
         textDirection: TextDirection.rtl,
@@ -403,10 +492,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             borderRadius: BorderRadius.circular(20),
             side: const BorderSide(color: AppColors.border),
           ),
-          title: const Text('حذف از تماشا شده‌ها'),
-          content: const Text(
-            'آیا مطمئن هستید که می‌خواهید این فیلم را از لیست تماشا شده‌ها حذف کنید؟',
-          ),
+          title: Text(title),
+          content: Text(message),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -424,13 +511,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _confirmAndDeleteWatchedMovie(
+    BuildContext context,
+    UserActivityProvider provider,
+    WatchedItem item,
+  ) async {
+    final confirm = await _confirmDeleteDialog(
+      context,
+      title: 'حذف از تماشا شده‌ها',
+      message:
+          'آیا مطمئن هستید که می‌خواهید «${item.mediaTitle}» را از لیست تماشا شده‌ها حذف کنید؟',
+    );
 
     if (confirm == true && context.mounted) {
-      await provider.toggleWatched(item.storageKey);
+      await provider.removeWatchedMedia(item.mediaUrl);
       if (context.mounted) {
         AppSnackBar.showInfo(
           context,
-          'علامت تماشا شده برداشته شد',
+          'فیلم از تماشا شده‌ها حذف شد',
+          duration: const Duration(seconds: 2),
+        );
+      }
+    }
+  }
+
+  Future<void> _confirmAndDeleteWatchedSeries(
+    BuildContext context,
+    UserActivityProvider provider,
+    SeriesProgress progress,
+  ) async {
+    final confirm = await _confirmDeleteDialog(
+      context,
+      title: 'حذف از تماشا شده‌ها',
+      message:
+          'آیا مطمئن هستید که می‌خواهید «${progress.mediaTitle}» و تمام قسمت‌های آن را از لیست تماشا شده‌ها حذف کنید؟',
+    );
+
+    if (confirm == true && context.mounted) {
+      await provider.removeWatchedMedia(progress.mediaUrl);
+      if (context.mounted) {
+        AppSnackBar.showInfo(
+          context,
+          'سریال از تماشا شده‌ها حذف شد',
           duration: const Duration(seconds: 2),
         );
       }
@@ -535,8 +659,14 @@ class _SegmentTab extends StatelessWidget {
 
 class _SeriesProgressTile extends StatelessWidget {
   final SeriesProgress progress;
+  final int newEpisodesCount;
+  final VoidCallback onDelete;
 
-  const _SeriesProgressTile({required this.progress});
+  const _SeriesProgressTile({
+    required this.progress,
+    this.newEpisodesCount = 0,
+    required this.onDelete,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -619,6 +749,29 @@ class _SeriesProgressTile extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (newEpisodesCount > 0)
+                          Container(
+                            margin: const EdgeInsets.only(right: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.accentSoft,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: AppColors.accent.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            child: Text(
+                              '+$newEpisodesCount قسمت جدید',
+                              style: const TextStyle(
+                                color: AppColors.accent,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
                         if (progress.isCompleted)
                           const Padding(
                             padding: EdgeInsets.only(right: 6),
@@ -628,6 +781,24 @@ class _SeriesProgressTile extends StatelessWidget {
                               size: 18,
                             ),
                           ),
+                        IconButton(
+                          key: ValueKey(
+                            'delete_watched_series_${progress.mediaUrl}',
+                          ),
+                          onPressed: onDelete,
+                          tooltip: 'حذف از تماشا شده‌ها',
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 32,
+                            minHeight: 32,
+                          ),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: AppColors.danger,
+                            size: 22,
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -694,11 +865,11 @@ class _SeriesProgressTile extends StatelessWidget {
 
 class _WatchedMovieTile extends StatelessWidget {
   final WatchedItem item;
-  final VoidCallback onToggle;
+  final VoidCallback onDelete;
 
   const _WatchedMovieTile({
     required this.item,
-    required this.onToggle,
+    required this.onDelete,
   });
 
   @override
@@ -788,12 +959,13 @@ class _WatchedMovieTile extends StatelessWidget {
                 ),
               ),
               IconButton(
-                onPressed: onToggle,
-                tooltip: 'حذف علامت تماشا شده',
+                key: ValueKey('delete_watched_movie_${item.mediaUrl}'),
+                onPressed: onDelete,
+                tooltip: 'حذف از تماشا شده‌ها',
                 icon: const Icon(
-                  Icons.check_circle_rounded,
-                  color: AppColors.watched,
-                  size: 26,
+                  Icons.delete_outline_rounded,
+                  color: AppColors.danger,
+                  size: 22,
                 ),
               ),
             ],
@@ -806,10 +978,14 @@ class _WatchedMovieTile extends StatelessWidget {
 
 class _WatchlistCard extends StatelessWidget {
   final WatchlistItem item;
+  final String listName;
+  final String keyPrefix;
   final VoidCallback onRemove;
 
   const _WatchlistCard({
     required this.item,
+    required this.listName,
+    required this.keyPrefix,
     required this.onRemove,
   });
 
@@ -863,30 +1039,26 @@ class _WatchlistCard extends StatelessWidget {
                   Positioned(
                     top: 8,
                     right: 8,
-                    child: GestureDetector(
-                      onTap: () {
-                        onRemove();
-                        AppSnackBar.showInfo(
-                          context,
-                          item.isFavorite
-                              ? 'از علاقه‌مندی‌ها حذف شد'
-                              : 'از لیست تماشا حذف شد',
-                          duration: const Duration(seconds: 2),
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: AppColors.canvas.withValues(alpha: 0.78),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.14),
+                    child: Tooltip(
+                      message: 'حذف از $listName',
+                      child: GestureDetector(
+                        key: ValueKey('delete_${keyPrefix}_${item.mediaUrl}'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onRemove,
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: AppColors.canvas.withValues(alpha: 0.78),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.14),
+                            ),
                           ),
-                        ),
-                        child: const Icon(
-                          Icons.close_rounded,
-                          color: AppColors.danger,
-                          size: 16,
+                          child: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: AppColors.danger,
+                            size: 18,
+                          ),
                         ),
                       ),
                     ),

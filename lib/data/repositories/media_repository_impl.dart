@@ -9,8 +9,10 @@ import '../models/media/media_detail.dart';
 import '../models/media/movie_detail.dart';
 import '../models/media/person_detail.dart';
 import '../models/media/series_detail.dart';
+import '../models/user/user_activity.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/f2m_taxonomy.dart';
 import '../../core/services/cache_service.dart';
 import '../../core/services/download_box_parser.dart';
 import '../../core/services/f2m_api_service.dart';
@@ -43,9 +45,14 @@ class MediaRepositoryImpl implements MediaRepository {
     final currentYear = DateTime.now().year;
     final prevYear = currentYear - 1;
 
-    final results = await Future.wait<List<QuickSearchHit>>([
-      // 0: Featured slider
-      api.quickSearch(limit: 10, sort: 'rating:desc', minYear: '$prevYear'),
+    final curatedFeaturedFuture = api
+        .getHomeHtml()
+        .then(parseHomeFeatured)
+        .catchError((_) => const <Media>[]);
+
+    final resultsFuture = Future.wait<List<QuickSearchHit>>([
+      // 0: Popular recent fallback (by IMDb votes instead of raw rating)
+      api.quickSearch(limit: 10, sort: 'votes:desc', minYear: '$prevYear'),
       // 1: Updated movies (filter client-side type == 'post')
       api.quickSearch(limit: 60, sort: 'modified_at:desc'),
       // 2: Updated series
@@ -68,6 +75,9 @@ class MediaRepositoryImpl implements MediaRepository {
       ),
     ]);
 
+    final curatedFeatured = await curatedFeaturedFuture;
+    final results = await resultsFuture;
+
     List<Media> mapAndCache(Iterable<QuickSearchHit> hits) {
       final list = hits.where((h) => h.isPost).map((h) => h.toMedia()).toList();
       for (final m in list) {
@@ -78,7 +88,17 @@ class MediaRepositoryImpl implements MediaRepository {
       return list;
     }
 
-    final featured = mapAndCache(results[0]);
+    final List<Media> featured;
+    if (curatedFeatured.isNotEmpty) {
+      for (final m in curatedFeatured) {
+        if (m.postId != null) {
+          _mediaById[m.postId!] = m;
+        }
+      }
+      featured = curatedFeatured;
+    } else {
+      featured = mapAndCache(results[0]);
+    }
     final updatedMovies = mapAndCache(
       results[1].where((h) => h.isPost && h.type == 'post').take(20),
     );
@@ -91,22 +111,82 @@ class MediaRepositoryImpl implements MediaRepository {
     );
     final dubbedSeries = mapAndCache(results[5]);
 
+    String buildBrowseUrl({
+      required String title,
+      String? type,
+      String? sort,
+      bool? dubbed,
+      String? minYear,
+      String? maxYear,
+    }) {
+      final params = <String, String>{
+        'title': title,
+        'type': ?type,
+        'sort': ?sort,
+        if (dubbed == true) 'dubbed': '1',
+        'minYear': ?minYear,
+        'maxYear': ?maxYear,
+      };
+      return Uri(path: '/browse', queryParameters: params).toString();
+    }
+
     final homeData = HomeData(
       featured: featured,
       sections: [
         if (updatedMovies.isNotEmpty)
-          HomeSection(title: 'فیلم‌های به روز شده', items: updatedMovies),
+          HomeSection(
+            title: 'فیلم‌های به روز شده',
+            seeAllUrl: buildBrowseUrl(
+              title: 'فیلم‌های به روز شده',
+              type: 'post',
+              sort: 'modified_at:desc',
+            ),
+            items: updatedMovies,
+          ),
         if (updatedSeries.isNotEmpty)
-          HomeSection(title: 'سریال‌های به روز شده', items: updatedSeries),
+          HomeSection(
+            title: 'سریال‌های به روز شده',
+            seeAllUrl: buildBrowseUrl(
+              title: 'سریال‌های به روز شده',
+              type: 'series',
+              sort: 'modified_at:desc',
+            ),
+            items: updatedSeries,
+          ),
         if (topMoviesYear.isNotEmpty)
           HomeSection(
             title: 'برترین فیلم‌های $currentYear',
+            seeAllUrl: buildBrowseUrl(
+              title: 'برترین فیلم‌های $currentYear',
+              type: 'post',
+              sort: 'rating:desc',
+              minYear: '$currentYear',
+              maxYear: '$currentYear',
+            ),
             items: topMoviesYear,
           ),
         if (dubbedMovies.isNotEmpty)
-          HomeSection(title: 'فیلم‌های دوبله فارسی', items: dubbedMovies),
+          HomeSection(
+            title: 'فیلم‌های دوبله فارسی',
+            seeAllUrl: buildBrowseUrl(
+              title: 'فیلم‌های دوبله فارسی',
+              type: 'post',
+              sort: 'modified_at:desc',
+              dubbed: true,
+            ),
+            items: dubbedMovies,
+          ),
         if (dubbedSeries.isNotEmpty)
-          HomeSection(title: 'سریال‌های دوبله', items: dubbedSeries),
+          HomeSection(
+            title: 'سریال‌های دوبله',
+            seeAllUrl: buildBrowseUrl(
+              title: 'سریال‌های دوبله',
+              type: 'series',
+              sort: 'modified_at:desc',
+              dubbed: true,
+            ),
+            items: dubbedSeries,
+          ),
       ],
     );
 
@@ -122,12 +202,38 @@ class MediaRepositoryImpl implements MediaRepository {
 
   @override
   Future<({List<Media> media, List<Cast> people})> searchAll(
-    String query,
-  ) async {
-    final hits = await api.quickSearch(q: query, limit: 40);
+    String query, {
+    String? type,
+    String? sort,
+    String? genre,
+    String? country,
+    bool? dubbed,
+    String? minYear,
+    String? maxYear,
+  }) async {
+    final normalizedType = (type == 'movie') ? 'post' : type;
+    final genreId = resolveGenreId(genre);
+    final countryId = resolveCountryId(country);
+    final hits = await api.quickSearch(
+      q: query,
+      limit: 40,
+      type: normalizedType,
+      sort: sort,
+      genres: genreId != null ? [genreId] : null,
+      countries: countryId != null ? [countryId] : null,
+      dubbed: dubbed,
+      minYear: minYear,
+      maxYear: maxYear,
+    );
 
-    final mediaResults =
-        hits.where((h) => h.isPost).map((h) => h.toMedia()).toList();
+    final mediaHits = hits.where((h) {
+      if (!h.isPost) return false;
+      if (normalizedType == 'post' && h.type != 'post') return false;
+      if (normalizedType == 'series' && h.type != 'series') return false;
+      return true;
+    });
+
+    final mediaResults = mediaHits.map((h) => h.toMedia()).toList();
     for (final media in mediaResults) {
       if (media.postId != null) {
         _mediaById[media.postId!] = media;
@@ -161,6 +267,155 @@ class MediaRepositoryImpl implements MediaRepository {
     }
 
     return (media: mediaResults, people: people);
+  }
+
+  @override
+  Future<List<Media>> browseMedia({
+    String? type,
+    String? sort,
+    bool? dubbed,
+    String? genre,
+    String? minYear,
+    String? maxYear,
+    int limit = 60,
+  }) async {
+    final normalizedType = (type == 'movie') ? 'post' : type;
+    final genreId = resolveGenreId(genre);
+    final hits = await api.quickSearch(
+      limit: limit,
+      type: normalizedType == 'series' ? 'series' : null,
+      sort: sort,
+      genres: genreId != null ? [genreId] : null,
+      dubbed: dubbed,
+      minYear: minYear,
+      maxYear: maxYear,
+    );
+
+    final filtered = hits.where((h) {
+      if (!h.isPost) return false;
+      if (normalizedType == 'post' && h.type != 'post') return false;
+      if (normalizedType == 'series' && h.type != 'series') return false;
+      return true;
+    }).map((h) => h.toMedia()).toList();
+
+    for (final media in filtered) {
+      if (media.postId != null) {
+        _mediaById[media.postId!] = media;
+      }
+    }
+    return filtered;
+  }
+
+  @override
+  Future<List<Media>> getSimilarMedia(
+    MediaDetail detail, {
+    int limit = 10,
+  }) async {
+    final primaryGenre =
+        detail.genres.isNotEmpty ? detail.genres.first : null;
+    final yearInt = int.tryParse(detail.year ?? '');
+    final minYear = yearInt != null ? '${yearInt - 5}' : null;
+    final maxYear = yearInt != null ? '${yearInt + 5}' : null;
+
+    var candidates = await browseMedia(
+      type: detail.type == 'series' ? 'series' : 'post',
+      genre: primaryGenre,
+      sort: 'rating:desc',
+      minYear: primaryGenre == null ? minYear : null,
+      maxYear: primaryGenre == null ? maxYear : null,
+      limit: limit + 10,
+    );
+
+    if (candidates.length < 3 && primaryGenre != null) {
+      final fallback = await browseMedia(
+        type: detail.type == 'series' ? 'series' : 'post',
+        sort: 'rating:desc',
+        minYear: minYear,
+        maxYear: maxYear,
+        limit: limit + 10,
+      );
+      candidates = [...candidates, ...fallback];
+    }
+
+    final seen = <String>{};
+    return candidates.where((m) {
+      if (m.url == detail.url) return false;
+      if (detail.postId != null && m.postId == detail.postId) return false;
+      return seen.add(m.url);
+    }).take(limit).toList();
+  }
+
+  @override
+  Future<List<Media>> getRecommendedForUser(
+    List<WatchedItem> watched,
+    List<WatchlistItem> favorites, {
+    int limit = 15,
+  }) async {
+    final watchedUrls = watched.map((e) => e.mediaUrl).toSet();
+    final cachedDetails = cache.getAllCachedDetails();
+
+    final genreCounts = <String, int>{};
+    int movieScore = 0;
+    int seriesScore = 0;
+
+    for (final item in watched) {
+      if (item.mediaType == 'series') {
+        seriesScore++;
+      } else {
+        movieScore++;
+      }
+      final detail = cachedDetails[item.mediaUrl];
+      if (detail != null) {
+        for (final g in detail.genres) {
+          genreCounts[g] = (genreCounts[g] ?? 0) + 1;
+        }
+      }
+    }
+
+    for (final fav in favorites) {
+      if (fav.mediaType == 'series') {
+        seriesScore += 2;
+      } else {
+        movieScore += 2;
+      }
+      final detail = cachedDetails[fav.mediaUrl];
+      if (detail != null) {
+        for (final g in detail.genres) {
+          genreCounts[g] = (genreCounts[g] ?? 0) + 2;
+        }
+      }
+    }
+
+    String? topGenre;
+    if (genreCounts.isNotEmpty) {
+      final sorted = genreCounts.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      topGenre = sorted.first.key;
+    }
+
+    final preferredType = seriesScore > movieScore ? 'series' : 'post';
+
+    var candidates = await browseMedia(
+      type: preferredType,
+      genre: topGenre,
+      sort: 'rating:desc',
+      limit: limit + 15,
+    );
+
+    if (candidates.length < 4 && topGenre != null) {
+      final fallback = await browseMedia(
+        type: preferredType,
+        sort: 'rating:desc',
+        limit: limit + 15,
+      );
+      candidates = [...candidates, ...fallback];
+    }
+
+    final seen = <String>{};
+    return candidates.where((m) {
+      if (watchedUrls.contains(m.url)) return false;
+      return seen.add(m.url);
+    }).take(limit).toList();
   }
 
   @override
@@ -299,6 +554,7 @@ class MediaRepositoryImpl implements MediaRepository {
     final restTitle = _extractRestTitle(rest);
 
     final posterUrl = featuredUrl ?? meta?.posterUrl;
+    final trailerUrl = html != null ? parseTrailerUrl(html) : null;
     String? backdropUrl = html != null ? parseBackdropUrl(html) : null;
     if (backdropUrl == null && resolvedId != null) {
       try {
@@ -336,6 +592,7 @@ class MediaRepositoryImpl implements MediaRepository {
         doubled: meta?.doubled,
         url: url,
         synopsis: synopsis,
+        trailerUrl: trailerUrl,
         cast: cast,
         downloadLinks: seriesBox?.toDownloadLinks() ?? const [],
         seasons: seriesBox?.seasonCount,
@@ -359,6 +616,7 @@ class MediaRepositoryImpl implements MediaRepository {
         doubled: meta?.doubled,
         url: url,
         synopsis: synopsis,
+        trailerUrl: trailerUrl,
         cast: cast,
         downloadLinks: movieBox?.links ?? const [],
       );
