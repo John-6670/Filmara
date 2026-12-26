@@ -48,3 +48,5 @@ app.*.map.json
 CLAUDE.md
 PLAN.md
 FEATURE_ROADMAP_PLAN.md
+API_DOCS.md
+API_MIGRATION_PLAN.md

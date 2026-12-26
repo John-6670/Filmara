@@ -1,17 +1,162 @@
-# filmara
+<div align="center">
 
-A new Flutter project.
+<img src="assets/icon/icon.png" alt="لوگوی فیلم آرا" width="110" />
 
-## Getting Started
+# فیلم آرا (Filmara)
 
-This project is a starting point for a Flutter application.
+**اپلیکیشن چندپلتفرمهٔ مرور، مدیریت دانلود و پیگیری تماشای فیلم و سریال**
 
-A few resources to get you started if this is your first Flutter project:
+![Version](https://img.shields.io/badge/version-3.0.0%2B4-E5A93C?style=flat-square)
+![Flutter](https://img.shields.io/badge/Flutter-Material%203-02569B?style=flat-square&logo=flutter&logoColor=white)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Web-34C77B?style=flat-square)
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+**فارسی** | [English](README.en.md)
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+</div>
+
+---
+
+<div dir="rtl">
+
+## معرفی
+
+**فیلم آرا** یک اپلیکیشن ساخته‌شده با **Flutter** برای کشف، جستجو، دانلود و پیگیری تماشای فیلم‌ها و سریال‌ها با رابط کاربری کاملاً فارسی (RTL) و طراحی تاریک **Obsidian Cinema** است. تمام تاریخچه، لیست تماشا، علاقه‌مندی‌ها و تنظیمات کاربر به‌صورت محلی و آفلاین روی دستگاه ذخیره می‌شوند و بدون نیاز به حساب کاربری قابل انتقال بین دستگاه‌ها هستند.
+
+## امکانات کلیدی
+
+- **طراحی Obsidian Cinema:** تم تاریک مبتنی بر Material 3 با پشتیبانی کامل از راست‌به‌چپ (RTL)، ناوبری شناور در موبایل و `NavigationRail` واکنش‌گرا در نمایشگرهای عریض (نقطه شکست 840 پیکسل).
+- **کشف و مرور عناوین:** صفحهٔ خانه با بخش‌های متنوع، صفحهٔ مرور (`Browse`) با فیلتر بر اساس نوع (فیلم/سریال)، ژانر، دوبله، سال ساخت و مرتب‌سازی (بالاترین امتیاز، جدیدترین، سال ساخت).
+- **جستجوی پیشرفته:** جستجوی سریع با ذخیرهٔ خودکار جستجوهای اخیر (تا 10 مورد)، فیلتر و مرتب‌سازی نتایج.
+- **صفحهٔ جزئیات کامل:** نمایش توضیحات، ژانرها، بازیگران و عوامل، آثار مشابه، وضعیت کیفیت/زیرنویس/دوبله و لینک‌های دانلود تفکیک‌شده بر اساس فصل و کیفیت.
+- **پخش تریلر درون‌برنامه‌ای:** پشتیبانی از پخش پیش‌نمایش و تمام‌صفحهٔ تریلر با تنظیمات پخش خودکار و شروع بی‌صدا.
+- **صفحهٔ اختصاصی بازیگران و عوامل:** مشاهدهٔ جزئیات و آثار مرتبط با هر شخص.
+- **مدیریت دانلود داخلی:** دانلود فایل‌ها با نمایش پیشرفت، توقف، ادامه، حذف فایل و پخش مستقیم با پخش‌کنندهٔ انتخابی (انتخاب سیستم، `KMPlayer`، `VLC` یا `MX Player`).
+- **پیگیری آفلاین و آمار تماشا:** ثبت فیلم‌ها و قسمت‌های دیده‌شده همراه با نوار پیشرفت سریال‌ها، لیست تماشا، علاقه‌مندی‌ها و بخش **آمار تماشا** (زمان تقریبی تماشا، ژانرهای محبوب، فعالیت ماهانه و میانگین تکمیل سریال‌ها).
+- **انتقال آفلاین با کد QR:** خروجی و ورودی تاریخچه و لیست‌ها از طریق کد QR (به‌همراه اسکن با دوربین روی موبایل/وب و کد پشتیبان متنی روی ویندوز)؛ موارد تکراری هنگام ورود بازنویسی نمی‌شوند و فقط موارد جدید ادغام می‌شوند.
+- **کش محلی:** استفاده از Hive برای نگهداری کش محلی و بارگذاری سریع‌تر صفحات.
+- **میانبرهای صفحه‌کلید (دسکتاپ/وب):**
+  - `Ctrl+K` یا `/`: باز کردن جستجو
+  - `Esc`: بازگشت به صفحهٔ قبل
+  - `F5` یا `Ctrl+R`: تازه‌سازی صفحهٔ خانه
+
+## پلتفرم‌های پشتیبانی‌شده
+
+- **اندروید** (حداقل SDK 24)
+- **ویندوز** (پنجرهٔ دسکتاپ واکنش‌گرا، اندازهٔ پیش‌فرض 1100×760 و حداقل 420×720)
+- **وب**
+
+## فناوری‌ها و کتابخانه‌های اصلی
+
+| بخش | فناوری / پکیج |
+| --- | --- |
+| فریم‌ورک و زبان | Flutter / Dart `^3.11.3` |
+| مدیریت وضعیت | `provider` |
+| مسیریابی | `go_router` |
+| شبکه و تجزیه HTML | `dio`، `html` |
+| ذخیره‌سازی محلی و کش | `hive`، `hive_flutter`، `cached_network_image` |
+| پخش ویدئو و پخش‌کننده خارجی | `video_player`، `url_launcher`، `android_intent_plus` |
+| انتقال آفلاین (QR) | `qr_flutter`، `mobile_scanner`، `archive` |
+| دسکتاپ و رابط کاربری | `window_manager`، `shimmer` |
+
+## معماری پروژه
+
+پروژه از الگوی لایه‌ای **MVVM / Presenter + Repository** استفاده می‌کند:
+
+</div>
+
+```text
+lib/
+├── core/
+│   ├── constants/        # ثابت‌های برنامه و دسته‌بندی‌ها
+│   ├── exceptions/       # مدیریت خطاهای سفارشی
+│   ├── network/          # کلاینت HTTP مبتنی بر Dio
+│   ├── routes/           # پیکربندی GoRouter
+│   ├── services/         # سرویس‌های کش، تنظیمات، دانلود، انتقال QR و پارسرها
+│   ├── theme/            # تم تاریک Obsidian Cinema
+│   └── utils/            # توابع کمکی (آمار، کیفیت، قسمت‌ها، اشتراک‌گذاری)
+├── data/
+│   ├── models/           # مدل‌های داده (رسانه، خانه، دانلود، کاربر)
+│   └── repositories/     # رابط و پیاده‌سازی Repository
+├── presenters/           # منطق تجاری (Home، Search، Detail)
+├── providers/            # مدیریت وضعیت و تزریق وابستگی (Provider)
+├── presentation/
+│   ├── screens/          # صفحات (خانه، مرور، جستجو، جزئیات، شخص، دانلودها، پروفایل، تنظیمات)
+│   └── widgets/          # ویجت‌های قابل استفادهٔ مجدد
+└── main.dart             # نقطهٔ ورود برنامه و تنظیمات ویندوز
+```
+
+<div dir="rtl">
+
+## راه‌اندازی و اجرا
+
+### پیش‌نیازها
+
+- نصب بودن **Flutter SDK** سازگار با Dart `^3.11.3`
+- ابزارهای بیلد پلتفرم مورد نظر (Android SDK / Visual Studio برای Windows / Chrome برای Web)
+
+### مراحل نصب و اجرا
+
+</div>
+
+```bash
+# دریافت مخزن
+git clone https://github.com/John-6670/Filmara.git
+cd Filmara
+
+# نصب وابستگی‌ها
+flutter pub get
+
+# اجرای برنامه
+flutter run              # دستگاه پیش‌فرض
+flutter run -d windows   # ویندوز
+flutter run -d chrome    # وب
+```
+
+<div dir="rtl">
+
+### ساخت نسخهٔ نهایی (Release)
+
+</div>
+
+```bash
+# اندروید
+flutter build apk --release
+flutter build appbundle --release
+
+# ویندوز
+flutter build windows --release
+
+# وب
+flutter build web --release
+```
+
+<div dir="rtl">
+
+### تحلیل کد و اجرای تست‌ها
+
+</div>
+
+```bash
+flutter analyze
+flutter test
+dart format .
+```
+
+<div dir="rtl">
+
+### تولید مجدد آیکون‌ها و اسپلش‌اسکرین
+
+</div>
+
+```bash
+dart run flutter_launcher_icons
+dart run flutter_native_splash:create
+```
+
+<div dir="rtl">
+
+## حریم خصوصی و داده‌های کاربر
+
+فیلم آرا هیچ سرور اختصاصی یا سیستم احراز هویت ابری ندارد. تمام فعالیت‌های کاربر (تاریخچهٔ تماشا، پیشرفت سریال‌ها، لیست تماشا، علاقه‌مندی‌ها، جستجوهای اخیر و تنظیمات) به‌صورت آفلاین روی دستگاه نگهداری می‌شوند و هر زمان می‌توانید از بخش **تنظیمات** آن‌ها را پاک کرده یا با کد QR به دستگاه دیگری منتقل کنید.
+
+</div>
