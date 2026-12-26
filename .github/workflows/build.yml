@@ -60,10 +60,10 @@ jobs:
         run: flutter pub get
 
       - name: Build Universal APK
-        run: flutter build apk --release
+        run: flutter build apk --release --android-skip-build-dependency-validation
 
       - name: Build ARMv8 APK
-        run: flutter build apk --release --split-per-abi --target-platform android-arm64
+        run: flutter build apk --release --split-per-abi --target-platform android-arm64 --android-skip-build-dependency-validation
 
       - name: Collect APK artifacts
         run: |
@@ -124,9 +124,55 @@ jobs:
           name: windows-portable
           path: dist/*.zip
 
+  build-ios:
+    name: Build iOS IPA (Unsigned)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Determine version label
+        id: version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          else
+            VER=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | cut -d'+' -f1)
+            echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        shell: bash
+        run: |
+          mkdir -p Payload dist
+          cp -r build/ios/iphoneos/Runner.app Payload/Runner.app
+          TAG="${{ steps.version.outputs.tag }}"
+          zip -r "dist/Filmara-${TAG}-iOS-unsigned.ipa" Payload
+          rm -rf Payload
+
+      - name: Upload iOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: dist/*.ipa
+
   release:
     name: Create GitHub Release
-    needs: [build-android, build-windows]
+    needs: [build-android, build-windows, build-ios]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
 
@@ -141,6 +187,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: windows-portable
+          path: release-assets
+
+      - name: Download iOS artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-ipa
           path: release-assets
 
       - name: Create or update GitHub Release
@@ -158,3 +210,11 @@ jobs:
             | :--- | :--- |
             | **Android** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Filmara-${{ github.ref_name }}-Universal.apk) <br> [![APK ARMv8](https://img.shields.io/badge/APK-ARMv8-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Filmara-${{ github.ref_name }}-Armv8a.apk) |
             | **Windows** | [![Portable x64](https://img.shields.io/badge/Portable-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Filmara-${{ github.ref_name }}-windows-x64-portable.zip) |
+            | **iOS** | [![IPA Unsigned](https://img.shields.io/badge/IPA-Unsigned-333333?style=flat-square&logo=apple&logoColor=white)](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/Filmara-${{ github.ref_name }}-iOS-unsigned.ipa) |
+
+            ---
+
+            ### 🍎 iOS Sideloading Note
+
+            - The iOS `.ipa` file is **unsigned**. To install it, you must use a sideloading tool such as **AltStore** or **SideStore** (or another compatible signer).
+            - **Disclaimer:** Although issues with an Apple ID after sideloading are super rare, any issue that happens to your Apple ID in the future is strictly at your own risk, and the developer takes no responsibility.
