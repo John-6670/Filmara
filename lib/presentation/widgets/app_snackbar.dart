@@ -6,7 +6,7 @@ class AppSnackBar {
   static void showError(
     BuildContext context,
     String message, {
-    Duration duration = const Duration(seconds: 5),
+    Duration duration = const Duration(seconds: 3),
   }) {
     _show(
       context,
@@ -20,7 +20,7 @@ class AppSnackBar {
   static void showWarning(
     BuildContext context,
     String message, {
-    Duration duration = const Duration(seconds: 4),
+    Duration duration = const Duration(seconds: 3),
   }) {
     _show(
       context,
@@ -34,7 +34,7 @@ class AppSnackBar {
   static void showInfo(
     BuildContext context,
     String message, {
-    Duration duration = const Duration(seconds: 3),
+    Duration duration = const Duration(seconds: 2),
   }) {
     _show(
       context,
@@ -92,6 +92,7 @@ class AppSnackBar {
         margin: const EdgeInsets.fromLTRB(16, 12, 16, 92),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         duration: duration,
+        persist: false,
         dismissDirection: DismissDirection.down,
         action: SnackBarAction(
           label: 'بستن',

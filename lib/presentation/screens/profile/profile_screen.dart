@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/user/user_activity.dart';
 import '../../../../providers/user_activity_provider.dart';
+import '../../widgets/app_snackbar.dart';
 
 enum _WatchedFilter { all, series, movies }
 
@@ -75,6 +76,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               decoration: const BoxDecoration(
                                 color: AppColors.accent,
                                 shape: BoxShape.circle,
+                              ),
+                            ),
+                            const Spacer(),
+                            Material(
+                              key: const ValueKey('profile_settings_button'),
+                              color: AppColors.surface,
+                              shape: const CircleBorder(
+                                side: BorderSide(color: AppColors.border),
+                              ),
+                              child: IconButton(
+                                icon: const Icon(
+                                  Icons.settings_rounded,
+                                  color: AppColors.inkPrimary,
+                                  size: 21,
+                                ),
+                                tooltip: 'تنظیمات',
+                                onPressed: () => context.push('/settings'),
                               ),
                             ),
                           ],
@@ -410,14 +428,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (confirm == true && context.mounted) {
       await provider.toggleWatched(item.storageKey);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'علامت تماشا شده برداشته شد',
-              textDirection: TextDirection.rtl,
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
+        AppSnackBar.showInfo(
+          context,
+          'علامت تماشا شده برداشته شد',
+          duration: const Duration(seconds: 2),
         );
       }
     }
@@ -852,16 +866,12 @@ class _WatchlistCard extends StatelessWidget {
                     child: GestureDetector(
                       onTap: () {
                         onRemove();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              item.isFavorite
-                                  ? 'از علاقه‌مندی‌ها حذف شد'
-                                  : 'از لیست تماشا حذف شد',
-                              textDirection: TextDirection.rtl,
-                            ),
-                            behavior: SnackBarBehavior.floating,
-                          ),
+                        AppSnackBar.showInfo(
+                          context,
+                          item.isFavorite
+                              ? 'از علاقه‌مندی‌ها حذف شد'
+                              : 'از لیست تماشا حذف شد',
+                          duration: const Duration(seconds: 2),
                         );
                       },
                       child: Container(

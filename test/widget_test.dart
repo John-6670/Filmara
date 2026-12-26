@@ -1,9 +1,11 @@
+import 'package:filmara/core/services/activity_transfer_codec.dart';
 import 'package:filmara/core/services/cache_service.dart';
 import 'package:filmara/core/services/user_activity_service.dart';
 import 'package:filmara/data/models/media/download_link.dart';
 import 'package:filmara/data/models/media/series_detail.dart';
 import 'package:filmara/data/models/user/user_activity.dart';
 import 'package:filmara/presentation/screens/profile/profile_screen.dart';
+import 'package:filmara/presentation/screens/settings/settings_screen.dart';
 import 'package:filmara/presentation/widgets/details/download_link_tile.dart';
 import 'package:filmara/presentation/widgets/details/series_episodes_section.dart';
 import 'package:filmara/presentation/widgets/navigation/main_shell.dart';
@@ -126,6 +128,35 @@ class _InMemoryUserActivityService extends UserActivityService {
 
   @override
   Future<List<WatchlistItem>> getFavorites() async => _favorites.values.toList();
+
+  @override
+  Future<void> clearAllActivity() async {
+    _watched.clear();
+    _watchlist.clear();
+    _favorites.clear();
+  }
+
+  @override
+  Future<ActivityBundle> exportBundle() async => ActivityBundle(
+        watched: _watched.values.toList(),
+        watchlist: _watchlist.values.toList(),
+        favorites: _favorites.values.toList(),
+      );
+
+  @override
+  Future<ActivityImportResult> importBundleMerge(ActivityBundle bundle) async {
+    int addedW = 0;
+    int skipped = 0;
+    for (final item in bundle.watched) {
+      if (_watched.containsKey(item.storageKey)) {
+        skipped++;
+      } else {
+        _watched[item.storageKey] = item;
+        addedW++;
+      }
+    }
+    return ActivityImportResult(addedWatched: addedW, skippedExisting: skipped);
+  }
 }
 
 void main() {
@@ -244,6 +275,43 @@ void main() {
     expect(find.text('25%'), findsOneWidget);
     expect(find.text('El Camino'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile_settings_button')), findsOneWidget);
+  });
+
+  testWidgets(
+      'SettingsScreen displays QR options and erases all tracked activity',
+      (tester) async {
+    final activityProvider = UserActivityProvider(_InMemoryUserActivityService());
+    await activityProvider.markMovieWatched(
+      mediaUrl: 'https://www.f2mx.top/4492/el-camino/',
+      postId: 4492,
+      mediaTitle: 'El Camino',
+    );
+    expect(activityProvider.watchedMovies, hasLength(1));
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: activityProvider,
+        child: const MaterialApp(
+          home: SettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('settings_export_qr')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_import_qr')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_erase_all')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('settings_erase_all')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('پاک کردن همه'));
+    await tester.pumpAndSettle();
+
+    expect(activityProvider.watchedMovies, isEmpty);
+    expect(activityProvider.watchlist, isEmpty);
+    expect(activityProvider.favorites, isEmpty);
   });
 
   testWidgets(

@@ -7,6 +7,7 @@ import '../../presentation/screens/home/home_screen.dart';
 import '../../presentation/screens/person/person_detail_screen.dart';
 import '../../presentation/screens/profile/profile_screen.dart';
 import '../../presentation/screens/search/search_screen.dart';
+import '../../presentation/screens/settings/settings_screen.dart';
 import '../../presentation/widgets/navigation/main_shell.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -42,6 +43,11 @@ final GoRouter appRouter = GoRouter(
       path: '/search',
       name: 'search',
       builder: (context, state) => const SearchScreen(),
+    ),
+    GoRoute(
+      path: '/settings',
+      name: 'settings',
+      builder: (context, state) => const SettingsScreen(),
     ),
     GoRoute(
       path: '/detail',

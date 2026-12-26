@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:filmara/core/services/activity_transfer_codec.dart';
 import 'package:filmara/core/services/user_activity_service.dart';
 import 'package:filmara/core/utils/episode_utils.dart';
 import 'package:filmara/data/models/media/series_detail.dart';
@@ -309,5 +310,36 @@ class UserActivityProvider extends ChangeNotifier {
     _watchedKeys = {};
     _seriesWatchedEpisodes = {};
     notifyListeners();
+  }
+
+  Future<void> clearAllActivity() async {
+    await _service.clearAllActivity();
+    _watchedHistory = [];
+    _watchedMovies = [];
+    _seriesProgressList = [];
+    _watchedKeys = {};
+    _seriesWatchedEpisodes = {};
+    _watchlist = [];
+    _watchlistUrls = {};
+    _favorites = [];
+    _favoriteUrls = {};
+    notifyListeners();
+  }
+
+  Future<ActivityBundle> exportActivityBundle() {
+    return _service.exportBundle();
+  }
+
+  Future<ActivityImportResult> importActivityBundle(
+    ActivityBundle bundle,
+  ) async {
+    final result = await _service.importBundleMerge(bundle);
+    await Future.wait([
+      _refreshWatchedState(),
+      _loadWatchlist(),
+      _loadFavorites(),
+    ]);
+    notifyListeners();
+    return result;
   }
 }

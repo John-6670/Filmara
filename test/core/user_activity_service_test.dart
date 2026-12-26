@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:filmara/core/services/activity_transfer_codec.dart';
 import 'package:filmara/core/services/cache_service.dart';
 import 'package:filmara/core/services/user_activity_service.dart';
 import 'package:filmara/data/models/user/user_activity.dart';
@@ -122,5 +123,145 @@ void main() {
     );
     expect(await service.isFavorite(item.mediaUrl), isTrue);
     expect((await service.getFavorites()).first.isFavorite, isTrue);
+  });
+
+  test('importBundleMerge adds missing items without overwriting existing ones',
+      () async {
+    final originalTime = DateTime(2024, 1, 10, 12, 0);
+    final newerTime = DateTime(2026, 5, 20, 18, 30);
+
+    await service.markWatched(
+      mediaUrl: 'https://www.f2mx.top/4492/el-camino/',
+      postId: 4492,
+      mediaTitle: 'El Camino (Original)',
+      mediaType: 'movie',
+    );
+    await service.addToWatchlist(
+      WatchlistItem(
+        mediaUrl: 'https://www.f2mx.top/100/dune/',
+        postId: 100,
+        mediaTitle: 'Dune (Original)',
+        mediaType: 'movie',
+        addedAt: originalTime,
+      ),
+    );
+    await service.addToFavorites(
+      WatchlistItem(
+        mediaUrl: 'https://www.f2mx.top/200/interstellar/',
+        postId: 200,
+        mediaTitle: 'Interstellar (Original)',
+        mediaType: 'movie',
+        addedAt: originalTime,
+        isFavorite: true,
+      ),
+    );
+
+    final incoming = ActivityBundle(
+      watched: [
+        // Existing movie — must NOT overwrite
+        WatchedItem(
+          mediaUrl: 'https://www.f2mx.top/4492/el-camino/',
+          postId: 4492,
+          mediaTitle: 'El Camino (Incoming Overwrite)',
+          mediaType: 'movie',
+          watchedAt: newerTime,
+        ),
+        // New series episode — MUST add
+        WatchedItem(
+          mediaUrl: 'https://www.f2mx.top/series/breaking-bad/',
+          postId: 637,
+          mediaTitle: 'Breaking Bad',
+          mediaType: 'series',
+          watchedAt: newerTime,
+          episodeId: 'S01E01',
+          seasonLabel: 'فصل 1',
+          episodeLabel: 'فصل 1 • قسمت 1',
+          totalEpisodes: 62,
+        ),
+      ],
+      watchlist: [
+        // Existing — must NOT overwrite
+        WatchlistItem(
+          mediaUrl: 'https://www.f2mx.top/100/dune/',
+          postId: 100,
+          mediaTitle: 'Dune (Incoming Overwrite)',
+          mediaType: 'movie',
+          addedAt: newerTime,
+        ),
+        // New — MUST add
+        WatchlistItem(
+          mediaUrl: 'https://www.f2mx.top/300/oppenheimer/',
+          postId: 300,
+          mediaTitle: 'Oppenheimer',
+          mediaType: 'movie',
+          addedAt: newerTime,
+        ),
+      ],
+      favorites: [
+        // Existing — must NOT overwrite
+        WatchlistItem(
+          mediaUrl: 'https://www.f2mx.top/200/interstellar/',
+          postId: 200,
+          mediaTitle: 'Interstellar (Incoming Overwrite)',
+          mediaType: 'movie',
+          addedAt: newerTime,
+          isFavorite: true,
+        ),
+      ],
+    );
+
+    final result = await service.importBundleMerge(incoming);
+    expect(result.addedWatched, 1);
+    expect(result.addedWatchlist, 1);
+    expect(result.addedFavorites, 0);
+    expect(result.skippedExisting, 3);
+
+    final movies = await service.getWatchedMovies();
+    expect(movies.first.mediaTitle, 'El Camino (Original)');
+
+    final series = await service.getSeriesProgressList();
+    expect(series, hasLength(1));
+    expect(series.first.watchedCount, 1);
+
+    final watchlist = await service.getWatchlist();
+    expect(watchlist, hasLength(2));
+    expect(
+      watchlist.firstWhere((w) => w.postId == 100).mediaTitle,
+      'Dune (Original)',
+    );
+
+    final favs = await service.getFavorites();
+    expect(favs.first.mediaTitle, 'Interstellar (Original)');
+  });
+
+  test('clearAllActivity erases watched, watchlist, and favorites', () async {
+    await service.markWatched(
+      mediaUrl: 'https://www.f2mx.top/4492/el-camino/',
+      mediaTitle: 'El Camino',
+      mediaType: 'movie',
+    );
+    await service.addToWatchlist(
+      WatchlistItem(
+        mediaUrl: 'https://www.f2mx.top/100/dune/',
+        mediaTitle: 'Dune',
+        mediaType: 'movie',
+        addedAt: DateTime.now(),
+      ),
+    );
+    await service.addToFavorites(
+      WatchlistItem(
+        mediaUrl: 'https://www.f2mx.top/200/interstellar/',
+        mediaTitle: 'Interstellar',
+        mediaType: 'movie',
+        addedAt: DateTime.now(),
+        isFavorite: true,
+      ),
+    );
+
+    await service.clearAllActivity();
+
+    expect(await service.getAllWatchedItems(), isEmpty);
+    expect(await service.getWatchlist(), isEmpty);
+    expect(await service.getFavorites(), isEmpty);
   });
 }

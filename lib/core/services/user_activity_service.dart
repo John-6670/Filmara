@@ -1,4 +1,5 @@
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:filmara/core/services/activity_transfer_codec.dart';
 import 'package:filmara/core/services/cache_service.dart';
 import 'package:filmara/data/models/user/user_activity.dart';
 
@@ -250,6 +251,88 @@ class UserActivityService {
   Future<void> clearWatchedHistory() async {
     final box = Hive.box(CacheService.watchedBox);
     await box.clear();
+  }
+
+  Future<void> clearAllActivity() async {
+    await Future.wait([
+      Hive.box(CacheService.watchedBox).clear(),
+      Hive.box(CacheService.watchlistBox).clear(),
+      Hive.box(CacheService.favoritesBox).clear(),
+    ]);
+  }
+
+  Future<ActivityBundle> exportBundle() async {
+    final allWatched = await getAllWatchedItems();
+    final activeWatched = allWatched.where((i) => i.isWatched).toList();
+    final watchlist = await getWatchlist();
+    final favorites = await getFavorites();
+
+    return ActivityBundle(
+      watched: activeWatched,
+      watchlist: watchlist,
+      favorites: favorites,
+    );
+  }
+
+  /// Imports missing items from [bundle] without overwriting any existing
+  /// tracked movies, episodes, watchlist entries, or favorites.
+  Future<ActivityImportResult> importBundleMerge(ActivityBundle bundle) async {
+    final watchedBox = Hive.box(CacheService.watchedBox);
+    final watchlistBox = Hive.box(CacheService.watchlistBox);
+    final favoritesBox = Hive.box(CacheService.favoritesBox);
+
+    int addedWatched = 0;
+    int addedWatchlist = 0;
+    int addedFavorites = 0;
+    int skipped = 0;
+
+    final watchedUpdates = <String, Map<String, dynamic>>{};
+    for (final item in bundle.watched) {
+      if (!item.isWatched) continue;
+      final existing = _asMap(watchedBox.get(item.storageKey));
+      if (existing != null && existing['isWatched'] == true) {
+        skipped++;
+        continue;
+      }
+      watchedUpdates[item.storageKey] = item.toJson();
+      addedWatched++;
+    }
+    if (watchedUpdates.isNotEmpty) {
+      await watchedBox.putAll(watchedUpdates);
+    }
+
+    final watchlistUpdates = <String, Map<String, dynamic>>{};
+    for (final item in bundle.watchlist) {
+      if (watchlistBox.containsKey(item.storageKey)) {
+        skipped++;
+        continue;
+      }
+      watchlistUpdates[item.storageKey] = item.toJson();
+      addedWatchlist++;
+    }
+    if (watchlistUpdates.isNotEmpty) {
+      await watchlistBox.putAll(watchlistUpdates);
+    }
+
+    final favoritesUpdates = <String, Map<String, dynamic>>{};
+    for (final item in bundle.favorites) {
+      if (favoritesBox.containsKey(item.storageKey)) {
+        skipped++;
+        continue;
+      }
+      favoritesUpdates[item.storageKey] = item.toJson();
+      addedFavorites++;
+    }
+    if (favoritesUpdates.isNotEmpty) {
+      await favoritesBox.putAll(favoritesUpdates);
+    }
+
+    return ActivityImportResult(
+      addedWatched: addedWatched,
+      addedWatchlist: addedWatchlist,
+      addedFavorites: addedFavorites,
+      skippedExisting: skipped,
+    );
   }
 
   // ==================== Watchlist (Explicit User Action) ====================
