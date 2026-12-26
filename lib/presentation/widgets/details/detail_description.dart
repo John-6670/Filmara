@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../skeletons.dart';
 
 class DetailDescription extends StatelessWidget {
@@ -9,7 +10,7 @@ class DetailDescription extends StatelessWidget {
   const DetailDescription({
     super.key,
     required this.synopsis,
-    this.isLoading = true
+    this.isLoading = true,
   });
 
   @override
@@ -20,14 +21,13 @@ class DetailDescription extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const TextSkeleton(width: 100, height: 26),
-            const SizedBox(height: 16),
-            Column(
-              children: List.generate(5, (i) =>
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: TextSkeleton(height: 16),
-                  )
+            const TextSkeleton(width: 80, height: 22),
+            const SizedBox(height: 12),
+            ...List.generate(
+              4,
+              (_) => const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: TextSkeleton(height: 15),
               ),
             ),
           ],
@@ -35,32 +35,34 @@ class DetailDescription extends StatelessWidget {
       );
     }
 
+    if (synopsis == null || synopsis!.trim().isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Column(
-        crossAxisAlignment:
-        CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
             'داستان',
             style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppColors.inkPrimary,
             ),
           ),
-
-          const SizedBox(height: 16),
-
+          const SizedBox(height: 10),
           Text(
-            synopsis ?? '',
-            style: TextStyle(
-              fontSize: 16,
-              height: 1.9,
-              color: Colors.grey.shade300,
+            synopsis!,
+            style: const TextStyle(
+              fontSize: 14.5,
+              height: 1.85,
+              color: AppColors.inkSecondary,
             ),
           ),
         ],
-      )
+      ),
     );
   }
 }

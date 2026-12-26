@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../data/models/home/home_data.dart';
+import '../data/models/media/media.dart';
+import '../data/models/user/user_activity.dart';
 import '../presenters/home_presenter.dart';
 import '../core/exceptions/app_exception.dart';
 import '../core/services/cache_service.dart';
@@ -15,11 +17,40 @@ class HomeProvider extends ChangeNotifier {
   String? _error;
   HomeData? _homeData;
   bool _isFromCache = false;
+  List<Media> _recommendations = [];
+  bool _recommendationsRequested = false;
+  List<WatchedItem>? _lastWatched;
+  List<WatchlistItem>? _lastFavorites;
 
   bool get isLoading => _isLoading;
   String? get error => _error;
   HomeData? get homeData => _homeData;
   bool get isFromCache => _isFromCache;
+  List<Media> get recommendations => _recommendations;
+
+  Future<void> loadRecommendations(
+    List<WatchedItem> watched,
+    List<WatchlistItem> favorites, {
+    bool force = false,
+  }) async {
+    _lastWatched = watched;
+    _lastFavorites = favorites;
+    if (watched.length + favorites.length < 3) {
+      _recommendations = [];
+      _recommendationsRequested = false;
+      notifyListeners();
+      return;
+    }
+    if (_recommendationsRequested && !force) return;
+    _recommendationsRequested = true;
+    try {
+      final list = await presenter.loadRecommendations(watched, favorites);
+      _recommendations = list;
+      notifyListeners();
+    } catch (_) {
+      // Non-critical offline-first rail.
+    }
+  }
 
   Future<void> loadHome() async {
     _isLoading = true;
@@ -57,11 +88,14 @@ class HomeProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh({
+    List<WatchedItem>? watched,
+    List<WatchlistItem>? favorites,
+  }) async {
     final oldData = _homeData;
-    final oldError = _error;
     _error = null;
     _isFromCache = false;
+    _recommendationsRequested = false;
     notifyListeners();
 
     try {
@@ -86,6 +120,17 @@ class HomeProvider extends ChangeNotifier {
         _homeData ??= oldData;
       }
     } finally {
+      final effectiveWatched = watched ?? _lastWatched;
+      final effectiveFavorites = favorites ?? _lastFavorites;
+      if (effectiveWatched != null && effectiveFavorites != null) {
+        await loadRecommendations(
+          effectiveWatched,
+          effectiveFavorites,
+          force: true,
+        );
+      } else {
+        _recommendations = [];
+      }
       notifyListeners();
     }
   }

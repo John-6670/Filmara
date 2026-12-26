@@ -1,12 +1,15 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/routes/app_router.dart';
-import 'core/theme/app_theme.dart';
 import 'core/services/cache_service.dart';
+import 'core/theme/app_theme.dart';
 import 'providers/app_providers.dart';
+import 'providers/home_provider.dart';
+import 'providers/user_activity_provider.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,50 +20,33 @@ void main() async {
     await windowManager.ensureInitialized();
 
     const WindowOptions windowOptions = WindowOptions(
-      size: Size(450, 900),           // Same aspect ratio as mobile
-      minimumSize: Size(450, 900),    // Same as size → prevents resizing
-      maximumSize: Size(450, 900),    // Prevents resizing
+      size: Size(1100, 760),
+      minimumSize: Size(420, 720),
       center: true,
       backgroundColor: Colors.transparent,
-      titleBarStyle: TitleBarStyle.normal,   // Show standard Windows title bar
+      titleBarStyle: TitleBarStyle.normal,
       skipTaskbar: false,
     );
 
     await windowManager.waitUntilReadyToShow(windowOptions, () async {
       await windowManager.show();
       await windowManager.focus();
-
-      // Disable maximize button
-      await windowManager.setMaximizable(false);
-      await windowManager.setResizable(false);   // Extra safety
     });
   }
 
   runApp(const MyApp());
 }
 
-void _setupAspectRatioListener() {
-  const double targetAspectRatio = 9 / 16.0; // Portrait ratio
-
-  windowManager.addListener(_AspectRatioWindowListener(targetAspectRatio));
+class _OpenSearchIntent extends Intent {
+  const _OpenSearchIntent();
 }
 
-// Separate class to avoid name conflict
-class _AspectRatioWindowListener extends WindowListener {
-  final double aspectRatio;
+class _PopRouteIntent extends Intent {
+  const _PopRouteIntent();
+}
 
-  _AspectRatioWindowListener(this.aspectRatio);
-
-  @override
-  void onWindowResize() async {
-    final size = await windowManager.getSize();
-    final newHeight = size.width / aspectRatio;
-
-    await windowManager.setSize(
-      Size(size.width, newHeight.clamp(640, 1200)), // min/max height
-      animate: false,
-    );
-  }
+class _RefreshActiveIntent extends Intent {
+  const _RefreshActiveIntent();
 }
 
 class MyApp extends StatelessWidget {
@@ -70,11 +56,55 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: appProviders,
-      child: MaterialApp.router(
-        title: 'فیلم آرا',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.darkTheme,
-        routerConfig: appRouter,
+      child: Builder(
+        builder: (innerContext) => Shortcuts(
+          shortcuts: <LogicalKeySet, Intent>{
+            LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyK):
+                const _OpenSearchIntent(),
+            LogicalKeySet(LogicalKeyboardKey.slash): const _OpenSearchIntent(),
+            LogicalKeySet(LogicalKeyboardKey.escape): const _PopRouteIntent(),
+            LogicalKeySet(LogicalKeyboardKey.f5): const _RefreshActiveIntent(),
+            LogicalKeySet(LogicalKeyboardKey.control, LogicalKeyboardKey.keyR):
+                const _RefreshActiveIntent(),
+          },
+          child: Actions(
+            actions: <Type, Action<Intent>>{
+              _OpenSearchIntent: CallbackAction<_OpenSearchIntent>(
+                onInvoke: (_) {
+                  appRouter.push('/search');
+                  return null;
+                },
+              ),
+              _PopRouteIntent: CallbackAction<_PopRouteIntent>(
+                onInvoke: (_) {
+                  if (appRouter.canPop()) {
+                    appRouter.pop();
+                  }
+                  return null;
+                },
+              ),
+              _RefreshActiveIntent: CallbackAction<_RefreshActiveIntent>(
+                onInvoke: (_) {
+                  final loc = appRouter.routerDelegate.currentConfiguration.uri.path;
+                  if (loc == '/') {
+                    final activity = innerContext.read<UserActivityProvider>();
+                    innerContext.read<HomeProvider>().refresh(
+                          watched: activity.watchedHistory,
+                          favorites: activity.favorites,
+                        );
+                  }
+                  return null;
+                },
+              ),
+            },
+            child: MaterialApp.router(
+              title: 'فیلم آرا',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.darkTheme,
+              routerConfig: appRouter,
+            ),
+          ),
+        ),
       ),
     );
   }

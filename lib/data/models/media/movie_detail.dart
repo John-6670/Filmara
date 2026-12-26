@@ -4,11 +4,15 @@ import 'cast.dart';
 
 class MovieDetail extends MediaDetail {
   MovieDetail({
+    super.postId,
     required super.title,
+    super.titleFa,
     super.posterUrl,
     super.backdropUrl,
     super.year,
     super.rating,
+    super.votes,
+    super.imdbId,
     super.genres,
     super.time,
     super.country,
@@ -16,6 +20,7 @@ class MovieDetail extends MediaDetail {
     super.doubled,
     required super.url,
     super.synopsis,
+    super.trailerUrl,
     super.cast,
     super.comments,
     super.downloadLinks,
@@ -23,18 +28,23 @@ class MovieDetail extends MediaDetail {
 
   factory MovieDetail.fromJson(Map<String, dynamic> json) {
     return MovieDetail(
-      title: json['title'],
+      postId: json['postId'] is int ? json['postId'] as int : int.tryParse('${json['postId'] ?? ''}'),
+      title: json['title'] ?? '',
+      titleFa: json['titleFa'],
       posterUrl: json['posterUrl'],
       backdropUrl: json['backdropUrl'],
       year: json['year'],
       rating: json['rating'],
+      votes: json['votes'] is int ? json['votes'] as int : int.tryParse('${json['votes'] ?? ''}'),
+      imdbId: json['imdbId'],
       genres: List<String>.from(json['genres'] ?? []),
       country: json['country'],
       time: json['time'],
       subtitle: json['subtitle'],
       doubled: json['doubled'],
-      url: json['url'],
+      url: json['url'] ?? '',
       synopsis: json['synopsis'],
+      trailerUrl: json['trailerUrl'],
       cast: (json['cast'] as List? ?? [])
           .map((e) => Cast.fromJson(Map<String, dynamic>.from(e)))
           .toList(),

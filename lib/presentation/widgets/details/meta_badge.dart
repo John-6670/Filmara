@@ -1,43 +1,47 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
+
 class MetaBadge extends StatelessWidget {
   final IconData icon;
   final String text;
+  final Color? iconColor;
+  final bool highlight;
 
   const MetaBadge({
     super.key,
     required this.icon,
     required this.text,
+    this.iconColor,
+    this.highlight = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final accent = iconColor ?? AppColors.inkSecondary;
+
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(50),
+        color: highlight ? AppColors.accentSoft : AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: Colors.white12,
+          color: highlight
+              ? AppColors.accent.withValues(alpha: 0.45)
+              : AppColors.border,
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 17,
-            color: Theme.of(context).colorScheme.primary,
-          ),
-          const SizedBox(width: 6),
+          Icon(icon, size: 15, color: accent),
+          const SizedBox(width: 5),
           Text(
             text,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: highlight ? FontWeight.w700 : FontWeight.w500,
+              color: highlight ? AppColors.accent : AppColors.inkPrimary,
             ),
           ),
         ],

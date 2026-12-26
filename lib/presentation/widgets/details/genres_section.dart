@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../skeletons.dart';
 
 class GenresSection extends StatelessWidget {
@@ -9,7 +11,7 @@ class GenresSection extends StatelessWidget {
   const GenresSection({
     super.key,
     required this.genres,
-    this.isLoading = true
+    this.isLoading = true,
   });
 
   @override
@@ -20,14 +22,20 @@ class GenresSection extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const TextSkeleton(width: 90, height: 26),
-            const SizedBox(height: 16),
+            const TextSkeleton(width: 80, height: 22),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
-              runSpacing: 10,
-              children: List.generate(6, (_) => TextSkeleton(width: 75, height: 38)),
+              runSpacing: 8,
+              children: List.generate(
+                5,
+                (_) => const TextSkeleton(
+                  width: 72,
+                  height: 32,
+                  borderRadius: 999,
+                ),
+              ),
             ),
-            const SizedBox(height: 28),
           ],
         ),
       );
@@ -42,52 +50,52 @@ class GenresSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-
-          Text(
+          const Text(
             'ژانرها',
-            style: Theme.of(context).textTheme.headlineMedium,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: AppColors.inkPrimary,
+            ),
           ),
-
-          const SizedBox(height: 16),
-
+          const SizedBox(height: 12),
           Wrap(
-            spacing: 5,
-            runSpacing: 10,
+            spacing: 8,
+            runSpacing: 8,
             children: genres.map((genre) {
-              return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .outline,
+              return Material(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(999),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: () => context.push(
+                    '/browse?genre=${Uri.encodeComponent(genre)}'
+                    '&title=${Uri.encodeComponent(genre)}',
                   ),
-                ),
-                child: Text(
-                  genre,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Text(
+                      genre,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppColors.inkPrimary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
                   ),
                 ),
               );
             }).toList(),
           ),
-
-          const SizedBox(height: 28),
         ],
-      )
+      ),
     );
   }
 }
