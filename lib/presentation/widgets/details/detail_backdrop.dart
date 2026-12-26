@@ -65,7 +65,8 @@ class DetailBackdrop extends StatelessWidget {
             CachedNetworkImage(
               imageUrl: movie.backdropUrl!,
               fit: BoxFit.cover,
-              placeholder: (_, __) => Container(color: Colors.grey[900]),
+              placeholder: (_, _) => Container(color: Colors.grey[900]),
+              errorWidget: (_, _, _) => Container(color: Colors.grey[900]),
             ),
 
             // Fade gradient at the bottom

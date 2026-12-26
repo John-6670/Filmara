@@ -1,5 +1,5 @@
-import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter/foundation.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 
 import '../../data/models/home/home_data.dart';
 import '../../data/models/media/media_detail.dart';
@@ -12,15 +12,29 @@ class CacheService {
   static const watchedBox = 'user_watched';
   static const watchlistBox = 'user_watchlist';
   static const favoritesBox = 'user_favorites';
+  static const _cacheVersion = 4;
+  static const _cacheVersionKey = 'cache_version';
 
   Future<void> init() async {
-    await Hive.initFlutter();
+    try {
+      await Hive.initFlutter();
 
-    await Hive.openBox(homeBox);
-    await Hive.openBox(detailBox);
-    await Hive.openBox(watchedBox);
-    await Hive.openBox(watchlistBox);
-    await Hive.openBox(favoritesBox);
+      final home = await Hive.openBox(homeBox);
+      final detail = await Hive.openBox(detailBox);
+      await Hive.openBox(watchedBox);
+      await Hive.openBox(watchlistBox);
+      await Hive.openBox(favoritesBox);
+
+      final storedVersion = home.get(_cacheVersionKey);
+      if (storedVersion != _cacheVersion) {
+        await home.clear();
+        await detail.clear();
+        await home.put(_cacheVersionKey, _cacheVersion);
+        debugPrint('Cache schema updated to v$_cacheVersion; cleared old entries');
+      }
+    } catch (e) {
+      debugPrint('CacheService.init failed: $e');
+    }
   }
 
   Future<void> forceClear() async {
@@ -28,10 +42,11 @@ class CacheService {
       final boxHome = Hive.box(homeBox);
       final boxDetail = Hive.box(detailBox);
 
-      boxDetail.clear();
-      boxHome.clear();
+      await boxDetail.clear();
+      await boxHome.clear();
+      await boxHome.put(_cacheVersionKey, _cacheVersion);
       debugPrint('everything cleared');
-    } catch(e) {
+    } catch (e) {
       debugPrint(e.toString());
     }
   }
@@ -43,11 +58,9 @@ class CacheService {
       await box.put('home_data', data.toJson());
       await box.put(
         'home_timestamp',
-        DateTime
-            .now()
-            .millisecondsSinceEpoch,
+        DateTime.now().millisecondsSinceEpoch,
       );
-    } catch(e) {
+    } catch (e) {
       debugPrint(e.toString());
     }
   }
@@ -61,52 +74,55 @@ class CacheService {
       return HomeData.fromJson(
         Map<String, dynamic>.from(json),
       );
-    } catch(e) {
+    } catch (e) {
       debugPrint(e.toString());
       return null;
     }
   }
 
   bool isHomeCacheValid() {
-    final timestamp = Hive.box(homeBox)
-        .get('homepage_timestamp');
+    final timestamp = Hive.box(homeBox).get('home_timestamp');
 
-    if (timestamp == null) return false;
+    if (timestamp is! int) return false;
 
     final age = DateTime.now().millisecondsSinceEpoch - timestamp;
 
     return age < const Duration(minutes: 30).inMilliseconds;
   }
 
-  Future<void> cacheDetails(MediaDetail detail, String url) async {
+  Future<void> cacheDetails(MediaDetail detail, String key) async {
     final box = Hive.box(detailBox);
 
-    await box.put('detail:$url', detail.toJson());
+    await box.put('detail:$key', detail.toJson());
     await box.put(
-      'detail_timestamp:$url',
+      'detail_timestamp:$key',
       DateTime.now().millisecondsSinceEpoch,
     );
   }
 
-  MediaDetail? getCachedDetail(String url) {
-    final json = Hive.box(detailBox).get('detail:$url');
+  MediaDetail? getCachedDetail(String key) {
+    try {
+      final json = Hive.box(detailBox).get('detail:$key');
 
-    if (json == null) return null;
+      if (json == null) return null;
 
-    final map = Map<String, dynamic>.from(json);
+      final map = Map<String, dynamic>.from(json);
 
-    if (map['type'] == 'series') {
-      return SeriesDetail.fromJson(map);
+      if (map['type'] == 'series') {
+        return SeriesDetail.fromJson(map);
+      }
+
+      return MovieDetail.fromJson(map);
+    } catch (e) {
+      debugPrint(e.toString());
+      return null;
     }
-
-    return MovieDetail.fromJson(map);
   }
 
-  bool isDetailCacheValid(String url) {
-    final timestamp = Hive.box(detailBox)
-        .get('detail_timestamp:$url');
+  bool isDetailCacheValid(String key) {
+    final timestamp = Hive.box(detailBox).get('detail_timestamp:$key');
 
-    if (timestamp == null) return false;
+    if (timestamp is! int) return false;
 
     final age = DateTime.now().millisecondsSinceEpoch - timestamp;
 

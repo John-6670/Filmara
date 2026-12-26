@@ -6,10 +6,14 @@ abstract class MediaRepository {
   Future<HomeData> getHome();
   Future<HomeData> getHomeNew();
 
-  Future<MediaDetail> getMediaDetail(String url);
+  Future<MediaDetail> getMediaDetail(
+    String url, {
+    int? postId,
+    String? type,
+    Media? seedMedia,
+  });
 
   Future<List<Media>> searchMedia(String query);
 
   Future<void> clearCache();
-
 }

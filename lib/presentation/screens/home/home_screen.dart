@@ -58,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: TextSkeleton(width: 160, height: 28),
                     ),
                     SizedBox(
-                      height: (screenHeight * 0.32).clamp(240.0, 320.0),
+                      height: (screenHeight * 0.32).clamp(260.0, 330.0),
                       child: ListView.builder(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -154,7 +154,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
 
                   SizedBox(
-                    height: (screenHeight * 0.32).clamp(240.0, 320.0),
+                    height: (screenHeight * 0.32).clamp(260.0, 330.0),
                     child: ListView.builder(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -166,7 +166,10 @@ class _HomeScreenState extends State<HomeScreen> {
                           movie: media,
                           onTap: () => context.push(
                             '/detail?url=${Uri.encodeComponent(media.url)}'
-                                '&title=${Uri.encodeComponent(media.title)}',
+                                '&title=${Uri.encodeComponent(media.title)}'
+                                '&id=${media.postId ?? ''}'
+                                '&type=${Uri.encodeComponent(media.type)}',
+                            extra: media,
                           ),
                         );
                       },
@@ -194,7 +197,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
 
                         SizedBox(
-                          height: (screenHeight * 0.32).clamp(240.0, 320.0),
+                          height: (screenHeight * 0.32).clamp(260.0, 330.0),
                           child: ListView.builder(
                             scrollDirection: Axis.horizontal,
                             padding: const EdgeInsets.symmetric(
@@ -208,7 +211,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 movie: media,
                                 onTap: () => context.push(
                                   '/detail?url=${Uri.encodeComponent(media.url)}'
-                                      '&title=${Uri.encodeComponent(media.title)}',
+                                      '&title=${Uri.encodeComponent(media.title)}'
+                                      '&id=${media.postId ?? ''}'
+                                      '&type=${Uri.encodeComponent(media.type)}',
+                                  extra: media,
                                 ),
                               );
                             },
@@ -238,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
           child: TextSkeleton(width: 180, height: 26),
         ),
         SizedBox(
-          height: (screenHeight * 0.32).clamp(240.0, 320.0),
+          height: (screenHeight * 0.32).clamp(260.0, 330.0),
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),

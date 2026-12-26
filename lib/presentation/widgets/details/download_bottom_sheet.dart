@@ -55,13 +55,25 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
 
   bool get _isSeries => widget.detail.downloadLinks.any((e) => e.season != null);
 
+  String _typeLabel(String type) {
+    switch (type) {
+      case 'dubbed':
+        return 'دوبله';
+      case 'subtitle':
+        return 'زیرنویس';
+      case 'none':
+        return 'بدون زیرنویس';
+      case 'audio':
+        return 'صوت دوبله';
+      default:
+        return type;
+    }
+  }
+
   List<DownloadLink> get _filteredLinks {
     return widget.detail.downloadLinks.where((link) {
       if (_isSeries && selectedSeason != null && link.season != selectedSeason) return false;
-      if (selectedType != null) {
-        final linkType = link.type == 'subtitle' ? 'زیرنویس' : 'دوبله';
-        if (linkType != selectedType) return false;
-      }
+      if (selectedType != null && _typeLabel(link.type) != selectedType) return false;
       if (selectedQuality != null && link.quality != selectedQuality) return false;
       return true;
     }).toList();
@@ -85,7 +97,7 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
   List<String> get _availableTypes {
     final types = <String>{};
     for (var link in _filteredLinksBySeason) {
-      types.add(link.type == 'subtitle' ? 'زیرنویس' : 'دوبله');
+      types.add(_typeLabel(link.type));
     }
     return types.toList();
   }
@@ -106,8 +118,7 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
   List<DownloadLink> get _filteredLinksBySeasonAndType =>
       _filteredLinksBySeason.where((link) {
         if (selectedType == null) return true;
-        final linkType = link.type == 'subtitle' ? 'زیرنویس' : 'دوبله';
-        return linkType == selectedType;
+        return _typeLabel(link.type) == selectedType;
       }).toList();
 
   @override
@@ -129,7 +140,10 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
               ),
             ),
             const SizedBox(height: 20),
-            const Text('دانلود', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+            Text(
+              (widget.isDownload ?? true) ? 'دانلود' : 'پخش',
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
 
             const SizedBox(height: 24),
 

@@ -84,7 +84,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 movie: media,
                 onTap: () => context.push(
                   '/detail?url=${Uri.encodeComponent(media.url)}'
-                      '&title=${Uri.encodeComponent(media.title)}',
+                      '&title=${Uri.encodeComponent(media.title)}'
+                      '&id=${media.postId ?? ''}'
+                      '&type=${Uri.encodeComponent(media.type)}',
+                  extra: media,
                 ),
               );
             },

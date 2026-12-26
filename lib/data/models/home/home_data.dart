@@ -22,7 +22,7 @@ class HomeData {
   }
 
   Map<String, dynamic> toJson() => {
-    'featured': featured.map((e) => e.toString()).toList(),
-    'sections': sections.map((e) => e.toJson()).toList()
-  };
+        'featured': featured.map((e) => e.toJson()).toList(),
+        'sections': sections.map((e) => e.toJson()).toList(),
+      };
 }
