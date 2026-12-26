@@ -26,25 +26,72 @@ class DownloadLinkTile extends StatelessWidget {
     );
   }
 
+  IconData _leadingIcon() {
+    switch (link.type) {
+      case 'subtitle':
+        return Icons.subtitles;
+      case 'dubbed':
+        return Icons.mic;
+      case 'audio':
+        return Icons.audiotrack;
+      case 'none':
+        return Icons.videocam;
+      default:
+        return Icons.movie;
+    }
+  }
+
+  String _typeText() {
+    switch (link.type) {
+      case 'dubbed':
+        return 'دوبله فارسی';
+      case 'subtitle':
+        return 'زیرنویس فارسی';
+      case 'none':
+        return 'بدون زیرنویس';
+      case 'audio':
+        return 'صوت دوبله';
+      default:
+        return link.type;
+    }
+  }
+
+  String? _formattedSize() {
+    if (link.sizeText != null && link.sizeText!.trim().isNotEmpty) {
+      return link.sizeText!.trim();
+    }
+    final mb = link.sizeMb;
+    if (mb == null || mb <= 0) return null;
+    if (mb >= 1024) {
+      return '${(mb / 1024).toStringAsFixed(1)} GB';
+    }
+    return '${mb.round()} MB';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final title = link.episode != null
+        ? 'قسمت ${link.episode}'
+        : link.quality;
+
+    final subtitleParts = <String>[
+      if (link.episode != null)
+        link.quality
+      else ...[
+        _typeText(),
+        if (link.spec != null && link.spec!.isNotEmpty) link.spec!,
+      ],
+      if (_formattedSize() != null) _formattedSize()!,
+    ];
+
     return Card(
       child: ListTile(
-        leading: Icon(
-          link.type == 'subtitle' ? Icons.subtitles : Icons.mic,
-        ),
-        title: Text(
-          link.episode != null ? 'قسمت ${link.episode ?? "-"}'
-            : link.quality,
-        ),
-        subtitle: Text(
-          link.episode != null ? link.quality
-              : (link.type == 'dubbed' ? 'دوبله فارسی' : 'زیرنویس فارسی'),
-        ),
+        leading: Icon(_leadingIcon()),
+        title: Text(title),
+        subtitle: Text(subtitleParts.join(' • ')),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Copy Button
             IconButton(
               onPressed: () => _copyLink(context),
               icon: const Icon(Icons.link_rounded),
@@ -52,7 +99,6 @@ class DownloadLinkTile extends StatelessWidget {
               color: Colors.grey[400],
             ),
             const SizedBox(width: 4),
-            // Download Button
             IconButton(
               onPressed: onTap,
               icon: Icon(icon),

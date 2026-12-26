@@ -1,30 +1,33 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:filmara/data/models/media/download_link.dart';
+import 'package:filmara/presentation/widgets/details/download_link_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:filmara/main.dart';
-
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('DownloadLinkTile shows episode, quality, and formatted size', (tester) async {
+    const link = DownloadLink(
+      type: 'dubbed',
+      quality: '1080p BluRay x264',
+      spec: 'BluRay x264',
+      url: 'https://example.com/ep1.mkv?v=123456789012',
+      episode: '1',
+      sizeMb: 1536,
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DownloadLinkTile(
+            link: link,
+            icon: Icons.download_rounded,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('قسمت 1'), findsOneWidget);
+    expect(find.text('1080p BluRay x264 • 1.5 GB'), findsOneWidget);
+    expect(find.byIcon(Icons.mic), findsOneWidget);
   });
 }

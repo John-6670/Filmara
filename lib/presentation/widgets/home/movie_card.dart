@@ -36,31 +36,31 @@ class MovieCard extends StatelessWidget {
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // Poster Section
-              Stack(
-                children: [
-                  AspectRatio(
-                    aspectRatio: 2 / 3,
-                    child: movie.posterUrl != null
-                        ? CachedNetworkImage(
-                      imageUrl: movie.posterUrl!,
-                      fit: BoxFit.cover,
-                      placeholder: (context, url) => Container(
-                        color: Colors.grey[800],
-                        child: const Center(child: CircularProgressIndicator()),
-                      ),
-                      errorWidget: (context, url, error) => Container(
+              Expanded(
+                child: Stack(
+                  children: [
+                    SizedBox.expand(
+                      child: movie.posterUrl != null
+                          ? CachedNetworkImage(
+                        imageUrl: movie.posterUrl!,
+                        fit: BoxFit.cover,
+                        placeholder: (context, url) => Container(
+                          color: Colors.grey[800],
+                          child: const Center(child: CircularProgressIndicator()),
+                        ),
+                        errorWidget: (context, url, error) => Container(
+                          color: Colors.grey[800],
+                          child: Icon(Icons.movie, size: 50, color: Theme.of(context).colorScheme.onSurface),
+                        ),
+                      )
+                          : Container(
                         color: Colors.grey[800],
                         child: Icon(Icons.movie, size: 50, color: Theme.of(context).colorScheme.onSurface),
                       ),
-                    )
-                        : Container(
-                      color: Colors.grey[800],
-                      child: Icon(Icons.movie, size: 50, color: Theme.of(context).colorScheme.onSurface),
                     ),
-                  ),
 
                   // Top Left Icons (Doubled & Subtitle)
                   Positioned(
@@ -151,6 +151,7 @@ class MovieCard extends StatelessWidget {
                       ),
                     ),
                 ],
+              ),
               ),
 
               // Title - Centered

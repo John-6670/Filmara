@@ -9,11 +9,15 @@ class MediaDetail extends Media {
   final List<DownloadLink> downloadLinks;
 
   MediaDetail({
+    super.postId,
     required super.title,
+    super.titleFa,
     super.posterUrl,
     super.backdropUrl,
     super.year,
     super.rating,
+    super.votes,
+    super.imdbId,
     super.genres,
     super.time,
     super.country,

@@ -8,11 +8,15 @@ class SeriesDetail extends MediaDetail {
   final String? status;
 
   SeriesDetail({
+    super.postId,
     required super.title,
+    super.titleFa,
     super.posterUrl,
     super.backdropUrl,
     super.year,
     super.rating,
+    super.votes,
+    super.imdbId,
     super.genres,
     super.country,
     super.time,
@@ -30,17 +34,21 @@ class SeriesDetail extends MediaDetail {
 
   factory SeriesDetail.fromJson(Map<String, dynamic> json) {
     return SeriesDetail(
-      title: json['title'],
+      postId: json['postId'] is int ? json['postId'] as int : int.tryParse('${json['postId'] ?? ''}'),
+      title: json['title'] ?? '',
+      titleFa: json['titleFa'],
       posterUrl: json['posterUrl'],
       backdropUrl: json['backdropUrl'],
       year: json['year'],
       rating: json['rating'],
+      votes: json['votes'] is int ? json['votes'] as int : int.tryParse('${json['votes'] ?? ''}'),
+      imdbId: json['imdbId'],
       genres: List<String>.from(json['genres'] ?? []),
       country: json['country'],
       time: json['time'],
       subtitle: json['subtitle'],
       doubled: json['doubled'],
-      url: json['url'],
+      url: json['url'] ?? '',
       synopsis: json['synopsis'],
       seasons: json['seasons'],
       episodes: json['episodes'],

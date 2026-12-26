@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 
+import '../../data/models/media/media.dart';
 import '../../presentation/screens/home/home_screen.dart';
 import '../../presentation/screens/search/search_screen.dart';
 import '../../presentation/screens/details/movie_detail_screen.dart';
@@ -24,7 +25,16 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) {
         final url = state.uri.queryParameters['url'] ?? '';
         final title = state.uri.queryParameters['title'] ?? 'Movie';
-        return MovieDetailScreen(movieUrl: url, title: title);
+        final postId = int.tryParse(state.uri.queryParameters['id'] ?? '');
+        final type = state.uri.queryParameters['type'];
+        final seedMedia = state.extra is Media ? state.extra as Media : null;
+        return MovieDetailScreen(
+          movieUrl: url,
+          title: title,
+          postId: postId,
+          type: type,
+          seedMedia: seedMedia,
+        );
       },
     ),
   ],

@@ -1,3 +1,4 @@
+import 'package:filmara/data/models/media/media.dart';
 import 'package:filmara/data/models/media/media_detail.dart';
 import 'package:filmara/presentation/widgets/details/genres_section.dart';
 import 'package:flutter/material.dart';
@@ -15,11 +16,17 @@ import '../../widgets/details/download_bottom_sheet.dart';
 class MovieDetailScreen extends StatefulWidget {
   final String movieUrl;
   final String title;
+  final int? postId;
+  final String? type;
+  final Media? seedMedia;
 
   const MovieDetailScreen({
     super.key,
     required this.movieUrl,
     required this.title,
+    this.postId,
+    this.type,
+    this.seedMedia,
   });
 
   @override
@@ -32,8 +39,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     super.initState();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<DetailProvider>()
-          .loadDetails(widget.movieUrl);
+      context.read<DetailProvider>().loadDetails(
+            widget.movieUrl,
+            postId: widget.postId,
+            type: widget.type,
+            seedMedia: widget.seedMedia,
+          );
     });
   }
 
@@ -95,7 +106,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     const SizedBox(height: 24),
                     FilledButton.icon(
                       onPressed: () {
-                        provider.loadDetails(widget.movieUrl);
+                        provider.loadDetails(
+                          widget.movieUrl,
+                          postId: widget.postId,
+                          type: widget.type,
+                          seedMedia: widget.seedMedia,
+                        );
                       },
                       icon: const Icon(Icons.refresh),
                       label: const Text('تلاش مجدد'),

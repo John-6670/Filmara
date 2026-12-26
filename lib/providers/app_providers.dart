@@ -1,8 +1,9 @@
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
+import '../core/network/f2m_client.dart';
 import '../core/services/cache_service.dart';
-import '../core/services/scraper_service.dart';
+import '../core/services/f2m_api_service.dart';
 
 import '../data/repositories/media_repository.dart';
 import '../data/repositories/media_repository_impl.dart';
@@ -22,14 +23,20 @@ final List<SingleChildWidget> appProviders = [
     create: (_) => CacheService(),
   ),
 
-  Provider<ScraperService>(
-    create: (_) => ScraperService(),
+  Provider<F2mClient>(
+    create: (_) => F2mClient(),
+  ),
+
+  Provider<F2mApiService>(
+    create: (context) => F2mApiService(
+      context.read<F2mClient>(),
+    ),
   ),
 
   // Repositories
   Provider<MediaRepository>(
     create: (context) => MediaRepositoryImpl(
-      scraper: context.read<ScraperService>(),
+      api: context.read<F2mApiService>(),
       cache: context.read<CacheService>(),
     ),
   ),
