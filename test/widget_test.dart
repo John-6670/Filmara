@@ -6,6 +6,7 @@ import 'package:filmara/data/models/user/user_activity.dart';
 import 'package:filmara/presentation/screens/profile/profile_screen.dart';
 import 'package:filmara/presentation/widgets/details/download_link_tile.dart';
 import 'package:filmara/presentation/widgets/details/series_episodes_section.dart';
+import 'package:filmara/presentation/widgets/navigation/main_shell.dart';
 import 'package:filmara/providers/user_activity_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -153,7 +154,7 @@ void main() {
 
     expect(find.text('قسمت 1'), findsOneWidget);
     expect(find.text('1080p BluRay x264 • 1.5 GB'), findsOneWidget);
-    expect(find.byIcon(Icons.mic), findsOneWidget);
+    expect(find.byIcon(Icons.mic_rounded), findsOneWidget);
   });
 
   testWidgets('SeriesEpisodesSection updates progress bar on episode tap',
@@ -243,5 +244,49 @@ void main() {
     expect(find.text('25%'), findsOneWidget);
     expect(find.text('El Camino'), findsOneWidget);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+  });
+
+  testWidgets(
+      'FloatingBottomDock places pill nav with Home/Profile and circular Search at bottom-right',
+      (tester) async {
+    int selectedTab = 0;
+    bool searchTapped = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: FloatingBottomDock(
+                currentIndex: selectedTab,
+                onSelectTab: (i) => selectedTab = i,
+                onSearchTap: () => searchTapped = true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final pillFinder = find.byKey(const ValueKey('floating_pill_nav'));
+    final searchFinder = find.byKey(const ValueKey('floating_search_button'));
+
+    expect(pillFinder, findsOneWidget);
+    expect(searchFinder, findsOneWidget);
+    expect(find.text('خانه'), findsOneWidget);
+    expect(find.text('پروفایل'), findsOneWidget);
+
+    // Search button must be physically to the right of the pill nav bar
+    final pillRect = tester.getRect(pillFinder);
+    final searchRect = tester.getRect(searchFinder);
+    expect(searchRect.left, greaterThan(pillRect.right));
+
+    await tester.tap(find.text('پروفایل'));
+    expect(selectedTab, 1);
+
+    await tester.tap(searchFinder);
+    expect(searchTapped, isTrue);
   });
 }

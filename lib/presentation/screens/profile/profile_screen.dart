@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/user/user_activity.dart';
 import '../../../../providers/user_activity_provider.dart';
 
@@ -15,15 +16,13 @@ class ProfileScreen extends StatefulWidget {
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _ProfileScreenState extends State<ProfileScreen> {
+  int _selectedTab = 0; // 0 = watched, 1 = watchlist, 2 = favorites
   _WatchedFilter _filter = _WatchedFilter.all;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<UserActivityProvider>().loadAll();
@@ -31,59 +30,144 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 
   @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('پروفایل'),
-          bottom: TabBar(
-            controller: _tabController,
-            indicatorColor: colorScheme.primary,
-            labelColor: colorScheme.primary,
-            unselectedLabelColor: colorScheme.onSurface.withValues(alpha: 0.6),
-            tabs: const [
-              Tab(text: 'تماشا شده‌ها'),
-              Tab(text: 'لیست تماشا'),
-              Tab(text: 'مورد علاقه‌ها'),
-            ],
-          ),
-        ),
+        backgroundColor: AppColors.canvas,
         body: Consumer<UserActivityProvider>(
           builder: (context, provider, child) {
             if (provider.isLoading && !provider.isLoaded) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.accent),
+              );
             }
 
-            return TabBarView(
-              controller: _tabController,
-              children: [
-                _buildWatchedTab(context, provider),
-                _buildGridTab(
-                  context,
-                  items: provider.watchlist,
-                  emptyMessage: 'لیست تماشای شما خالی است',
-                  emptyIcon: Icons.bookmark_border,
-                  onRemove: (item) =>
-                      provider.removeFromWatchlist(item.mediaUrl),
-                ),
-                _buildGridTab(
-                  context,
-                  items: provider.favorites,
-                  emptyMessage: 'هیچ موردی به علاقه‌مندی‌ها اضافه نشده',
-                  emptyIcon: Icons.favorite_border,
-                  onRemove: (item) =>
-                      provider.removeFromFavorites(item.mediaUrl),
-                ),
-              ],
+            final seriesCount = provider.seriesProgressList.length;
+            final moviesCount = provider.watchedMovies.length;
+            final episodesCount = provider.totalWatchedEpisodesCount;
+
+            return SafeArea(
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Editorial header + stat cards
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Text(
+                              'پروفایل من',
+                              style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.inkPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: AppColors.accent,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            _StatCard(
+                              label: 'فیلم دیده‌شده',
+                              value: '$moviesCount',
+                              icon: Icons.movie_outlined,
+                              accent: AppColors.accent,
+                            ),
+                            const SizedBox(width: 10),
+                            _StatCard(
+                              label: 'سریال',
+                              value: '$seriesCount',
+                              icon: Icons.tv_rounded,
+                              accent: AppColors.inkPrimary,
+                            ),
+                            const SizedBox(width: 10),
+                            _StatCard(
+                              label: 'قسمت دیده‌شده',
+                              value: '$episodesCount',
+                              icon: Icons.playlist_add_check_rounded,
+                              accent: AppColors.watched,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Segmented Pill Tab Switcher
+                        Container(
+                          height: 46,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Row(
+                            children: [
+                              _SegmentTab(
+                                label: 'تماشا شده‌ها',
+                                selected: _selectedTab == 0,
+                                onTap: () => setState(() => _selectedTab = 0),
+                              ),
+                              _SegmentTab(
+                                label: 'لیست تماشا',
+                                selected: _selectedTab == 1,
+                                onTap: () => setState(() => _selectedTab = 1),
+                              ),
+                              _SegmentTab(
+                                label: 'مورد علاقه‌ها',
+                                selected: _selectedTab == 2,
+                                onTap: () => setState(() => _selectedTab = 2),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  // Tab content
+                  Expanded(
+                    child: IndexedStack(
+                      index: _selectedTab,
+                      children: [
+                        _buildWatchedTab(context, provider),
+                        _buildGridTab(
+                          context,
+                          items: provider.watchlist,
+                          emptyMessage: 'لیست تماشای شما خالی است',
+                          emptyIcon: Icons.bookmark_border_rounded,
+                          onRemove: (item) =>
+                              provider.removeFromWatchlist(item.mediaUrl),
+                        ),
+                        _buildGridTab(
+                          context,
+                          items: provider.favorites,
+                          emptyMessage: 'هیچ موردی به علاقه‌مندی‌ها اضافه نشده',
+                          emptyIcon: Icons.favorite_border_rounded,
+                          onRemove: (item) =>
+                              provider.removeFromFavorites(item.mediaUrl),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             );
           },
         ),
@@ -99,7 +183,7 @@ class _ProfileScreenState extends State<ProfileScreen>
       return _buildEmptyState(
         context,
         message: 'هنوز فیلم یا سریالی تماشا نکرده‌اید',
-        icon: Icons.history,
+        icon: Icons.history_rounded,
       );
     }
 
@@ -112,39 +196,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     final visibleMovies = showMovies ? moviesList : const <WatchedItem>[];
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 6, 20, 112),
       children: [
-        // Summary stats card
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-          decoration: BoxDecoration(
-            color: const Color(0xFF141414),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Theme.of(context).colorScheme.outline),
-          ),
-          child: Row(
-            children: [
-              _StatItem(
-                label: 'فیلم دیده‌شده',
-                value: '${moviesList.length}',
-                icon: Icons.movie_outlined,
-              ),
-              _StatItem(
-                label: 'سریال',
-                value: '${seriesList.length}',
-                icon: Icons.tv_outlined,
-              ),
-              _StatItem(
-                label: 'قسمت دیده‌شده',
-                value: '${provider.totalWatchedEpisodesCount}',
-                icon: Icons.playlist_add_check_rounded,
-              ),
-            ],
-          ),
-        ),
-
-        const SizedBox(height: 14),
-
         // Filter chips
         Wrap(
           spacing: 8,
@@ -153,18 +206,21 @@ class _ProfileScreenState extends State<ProfileScreen>
               label: const Text('همه'),
               selected: _filter == _WatchedFilter.all,
               onSelected: (_) => setState(() => _filter = _WatchedFilter.all),
+              showCheckmark: false,
             ),
             ChoiceChip(
               label: Text('سریال‌ها (${seriesList.length})'),
               selected: _filter == _WatchedFilter.series,
               onSelected: (_) =>
                   setState(() => _filter = _WatchedFilter.series),
+              showCheckmark: false,
             ),
             ChoiceChip(
               label: Text('فیلم‌ها (${moviesList.length})'),
               selected: _filter == _WatchedFilter.movies,
               onSelected: (_) =>
                   setState(() => _filter = _WatchedFilter.movies),
+              showCheckmark: false,
             ),
           ],
         ),
@@ -179,7 +235,9 @@ class _ProfileScreenState extends State<ProfileScreen>
               message: _filter == _WatchedFilter.series
                   ? 'هنوز سریالی تماشا نکرده‌اید'
                   : 'هنوز فیلمی تماشا نکرده‌اید',
-              icon: _filter == _WatchedFilter.series ? Icons.tv : Icons.movie,
+              icon: _filter == _WatchedFilter.series
+                  ? Icons.tv_rounded
+                  : Icons.movie_outlined,
             ),
           ),
 
@@ -188,7 +246,11 @@ class _ProfileScreenState extends State<ProfileScreen>
             padding: EdgeInsets.only(bottom: 10),
             child: Text(
               'سریال‌ها و پیشرفت تماشا',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.inkPrimary,
+              ),
             ),
           ),
           ...visibleSeries.map(
@@ -207,7 +269,11 @@ class _ProfileScreenState extends State<ProfileScreen>
             ),
             child: const Text(
               'فیلم‌های تماشا شده',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: AppColors.inkPrimary,
+              ),
             ),
           ),
           ...visibleMovies.map(
@@ -244,10 +310,10 @@ class _ProfileScreenState extends State<ProfileScreen>
     }
 
     final screenWidth = MediaQuery.of(context).size.width;
-    final cardWidth = (screenWidth * 0.3).clamp(130.0, 170.0);
+    final cardWidth = (screenWidth * 0.34).clamp(132.0, 168.0);
 
     return GridView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: (screenWidth / cardWidth).floor().clamp(2, 4),
         crossAxisSpacing: 12,
@@ -271,28 +337,35 @@ class _ProfileScreenState extends State<ProfileScreen>
     required IconData icon,
   }) {
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            size: 64,
-            color:
-                Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.3),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 16,
-              color: Theme.of(context)
-                  .colorScheme
-                  .onSurface
-                  .withValues(alpha: 0.7),
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 90),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Icon(
+                icon,
+                size: 40,
+                color: AppColors.inkSecondary,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 15,
+                color: AppColors.inkSecondary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -307,6 +380,11 @@ class _ProfileScreenState extends State<ProfileScreen>
       builder: (context) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
+          backgroundColor: AppColors.surfaceElevated,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: const BorderSide(color: AppColors.border),
+          ),
           title: const Text('حذف از تماشا شده‌ها'),
           content: const Text(
             'آیا مطمئن هستید که می‌خواهید این فیلم را از لیست تماشا شده‌ها حذف کنید؟',
@@ -319,7 +397,8 @@ class _ProfileScreenState extends State<ProfileScreen>
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
               style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context).colorScheme.error,
+                backgroundColor: AppColors.danger,
+                foregroundColor: AppColors.inkPrimary,
               ),
               child: const Text('حذف'),
             ),
@@ -345,40 +424,96 @@ class _ProfileScreenState extends State<ProfileScreen>
   }
 }
 
-class _StatItem extends StatelessWidget {
+class _StatCard extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
+  final Color accent;
 
-  const _StatItem({
+  const _StatCard({
     required this.label,
     required this.value,
     required this.icon,
+    required this.accent,
   });
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     return Expanded(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: colorScheme.primary, size: 22),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: accent, size: 20),
+            const SizedBox(height: 5),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: AppColors.inkPrimary,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppColors.inkSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SegmentTab extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _SegmentTab({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppColors.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
           ),
-          const SizedBox(height: 2),
-          Text(
+          child: Text(
             label,
-            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 11,
-              color: colorScheme.onSurface.withValues(alpha: 0.65),
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? AppColors.canvas : AppColors.inkSecondary,
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -391,14 +526,13 @@ class _SeriesProgressTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final barColor = progress.isCompleted ? Colors.green : colorScheme.primary;
+    final barColor =
+        progress.isCompleted ? AppColors.watched : AppColors.accent;
     final percent = (progress.progress * 100).round();
 
     return Material(
-      color: colorScheme.surface,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
-      elevation: 2,
       child: InkWell(
         onTap: () => context.push(
           '/detail?url=${Uri.encodeComponent(progress.mediaUrl)}'
@@ -407,13 +541,21 @@ class _SeriesProgressTile extends StatelessWidget {
           '&type=series',
         ),
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
+        child: Container(
           padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: progress.isCompleted
+                  ? AppColors.watched.withValues(alpha: 0.45)
+                  : AppColors.border,
+            ),
+          ),
           child: Row(
             children: [
               // Poster
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 child: SizedBox(
                   width: 60,
                   height: 90,
@@ -423,21 +565,26 @@ class _SeriesProgressTile extends StatelessWidget {
                           imageUrl: progress.mediaPoster!,
                           fit: BoxFit.cover,
                           placeholder: (_, _) =>
-                              Container(color: Colors.grey[800]),
+                              Container(color: AppColors.surfaceElevated),
                           errorWidget: (_, _, _) => Container(
-                            color: Colors.grey[800],
-                            child:
-                                Icon(Icons.tv, color: colorScheme.onSurface),
+                            color: AppColors.surfaceElevated,
+                            child: const Icon(
+                              Icons.tv_rounded,
+                              color: AppColors.inkSecondary,
+                            ),
                           ),
                         )
                       : Container(
-                          color: Colors.grey[800],
-                          child: Icon(Icons.tv, color: colorScheme.onSurface),
+                          color: AppColors.surfaceElevated,
+                          child: const Icon(
+                            Icons.tv_rounded,
+                            color: AppColors.inkSecondary,
+                          ),
                         ),
                 ),
               ),
 
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
 
               // Title, last episode, progress bar
               Expanded(
@@ -451,10 +598,11 @@ class _SeriesProgressTile extends StatelessWidget {
                             progress.mediaTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.inkPrimary,
+                            ),
                           ),
                         ),
                         if (progress.isCompleted)
@@ -462,7 +610,7 @@ class _SeriesProgressTile extends StatelessWidget {
                             padding: EdgeInsets.only(right: 6),
                             child: Icon(
                               Icons.check_circle_rounded,
-                              color: Colors.green,
+                              color: AppColors.watched,
                               size: 18,
                             ),
                           ),
@@ -474,19 +622,24 @@ class _SeriesProgressTile extends StatelessWidget {
                         'آخرین: ${progress.lastEpisodeLabel} • ${_formatRelativeDate(progress.lastWatchedAt)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              color:
-                                  colorScheme.onSurface.withValues(alpha: 0.65),
-                            ),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.inkSecondary,
+                        ),
                       ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: progress.progress,
-                        minHeight: 7,
-                        backgroundColor: Colors.grey.shade800,
-                        valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                      child: TweenAnimationBuilder<double>(
+                        duration: const Duration(milliseconds: 280),
+                        curve: Curves.easeOutCubic,
+                        tween: Tween<double>(end: progress.progress),
+                        builder: (context, value, _) => LinearProgressIndicator(
+                          value: value,
+                          minHeight: 7,
+                          backgroundColor: AppColors.surfaceElevated,
+                          valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                        ),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -497,10 +650,9 @@ class _SeriesProgressTile extends StatelessWidget {
                             progress.totalEpisodes > 0
                                 ? '${progress.watchedCount} / ${progress.totalEpisodes} قسمت'
                                 : '${progress.watchedCount} قسمت دیده‌شده',
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 12,
-                              color:
-                                  colorScheme.onSurface.withValues(alpha: 0.75),
+                              color: AppColors.inkSecondary,
                             ),
                           ),
                         ),
@@ -509,7 +661,7 @@ class _SeriesProgressTile extends StatelessWidget {
                             '$percent%',
                             style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w700,
                               color: barColor,
                             ),
                           ),
@@ -537,12 +689,9 @@ class _WatchedMovieTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Material(
-      color: colorScheme.surface,
+      color: AppColors.surface,
       borderRadius: BorderRadius.circular(16),
-      elevation: 2,
       child: InkWell(
         onTap: () => context.push(
           '/detail?url=${Uri.encodeComponent(item.mediaUrl)}'
@@ -551,13 +700,16 @@ class _WatchedMovieTile extends StatelessWidget {
           '&type=movie',
         ),
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
+        child: Container(
           padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
           child: Row(
             children: [
-              // Poster
               ClipRRect(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 child: SizedBox(
                   width: 60,
                   height: 90,
@@ -567,24 +719,25 @@ class _WatchedMovieTile extends StatelessWidget {
                           imageUrl: item.mediaPoster!,
                           fit: BoxFit.cover,
                           placeholder: (_, _) =>
-                              Container(color: Colors.grey[800]),
+                              Container(color: AppColors.surfaceElevated),
                           errorWidget: (_, _, _) => Container(
-                            color: Colors.grey[800],
-                            child: Icon(Icons.movie,
-                                color: colorScheme.onSurface),
+                            color: AppColors.surfaceElevated,
+                            child: const Icon(
+                              Icons.movie_outlined,
+                              color: AppColors.inkSecondary,
+                            ),
                           ),
                         )
                       : Container(
-                          color: Colors.grey[800],
-                          child:
-                              Icon(Icons.movie, color: colorScheme.onSurface),
+                          color: AppColors.surfaceElevated,
+                          child: const Icon(
+                            Icons.movie_outlined,
+                            color: AppColors.inkSecondary,
+                          ),
                         ),
                 ),
               ),
-
-              const SizedBox(width: 12),
-
-              // Title & Info
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -593,40 +746,39 @@ class _WatchedMovieTile extends StatelessWidget {
                       item.mediaTitle,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.inkPrimary,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        Icon(
-                          Icons.movie,
+                        const Icon(
+                          Icons.movie_outlined,
                           size: 14,
-                          color: colorScheme.onSurface.withValues(alpha: 0.6),
+                          color: AppColors.inkSecondary,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 5),
                         Text(
                           _formatRelativeDate(item.watchedAt),
-                          style:
-                              Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: colorScheme.onSurface
-                                        .withValues(alpha: 0.6),
-                                  ),
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: AppColors.inkSecondary,
+                          ),
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
-
-              // Toggle watched button
               IconButton(
                 onPressed: onToggle,
                 tooltip: 'حذف علامت تماشا شده',
                 icon: const Icon(
-                  Icons.check_circle,
-                  color: Colors.green,
+                  Icons.check_circle_rounded,
+                  color: AppColors.watched,
                   size: 26,
                 ),
               ),
@@ -649,8 +801,6 @@ class _WatchlistCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return GestureDetector(
       onTap: () => context.push(
         '/detail?url=${Uri.encodeComponent(item.mediaUrl)}'
@@ -661,118 +811,122 @@ class _WatchlistCard extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          color: const Color(0xFF1E1E1E),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.5),
-              blurRadius: 10,
-              offset: const Offset(0, 6),
+          color: AppColors.surface,
+          border: Border.all(color: AppColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  (item.mediaPoster != null && item.mediaPoster!.isNotEmpty)
+                      ? CachedNetworkImage(
+                          imageUrl: item.mediaPoster!,
+                          fit: BoxFit.cover,
+                          placeholder: (_, _) =>
+                              Container(color: AppColors.surfaceElevated),
+                          errorWidget: (_, _, _) => Container(
+                            color: AppColors.surfaceElevated,
+                            child: const Icon(
+                              Icons.movie_outlined,
+                              size: 36,
+                              color: AppColors.inkSecondary,
+                            ),
+                          ),
+                        )
+                      : Container(
+                          color: AppColors.surfaceElevated,
+                          child: const Icon(
+                            Icons.movie_outlined,
+                            size: 36,
+                            color: AppColors.inkSecondary,
+                          ),
+                        ),
+
+                  // Remove button
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: GestureDetector(
+                      onTap: () {
+                        onRemove();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              item.isFavorite
+                                  ? 'از علاقه‌مندی‌ها حذف شد'
+                                  : 'از لیست تماشا حذف شد',
+                              textDirection: TextDirection.rtl,
+                            ),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: AppColors.canvas.withValues(alpha: 0.78),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.14),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.close_rounded,
+                          color: AppColors.danger,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Type badge
+                  Positioned(
+                    bottom: 8,
+                    left: 8,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.canvas.withValues(alpha: 0.78),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.14),
+                        ),
+                      ),
+                      child: Text(
+                        item.mediaType == 'series' ? 'سریال' : 'فیلم',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.inkPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: Text(
+                item.mediaTitle,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
+                  height: 1.25,
+                  color: AppColors.inkPrimary,
+                ),
+              ),
             ),
           ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: Column(
-            children: [
-              // Poster Section
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    (item.mediaPoster != null && item.mediaPoster!.isNotEmpty)
-                        ? CachedNetworkImage(
-                            imageUrl: item.mediaPoster!,
-                            fit: BoxFit.cover,
-                            placeholder: (_, _) =>
-                                Container(color: Colors.grey[800]),
-                            errorWidget: (_, _, _) => Container(
-                              color: Colors.grey[800],
-                              child: Icon(Icons.movie,
-                                  size: 40, color: colorScheme.onSurface),
-                            ),
-                          )
-                        : Container(
-                            color: Colors.grey[800],
-                            child: Icon(Icons.movie,
-                                size: 40, color: colorScheme.onSurface),
-                          ),
-
-                    // Remove button
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: GestureDetector(
-                        onTap: () {
-                          onRemove();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                item.isFavorite
-                                    ? 'از علاقه‌مندی‌ها حذف شد'
-                                    : 'از لیست تماشا حذف شد',
-                                textDirection: TextDirection.rtl,
-                              ),
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.75),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Icon(
-                            Icons.close,
-                            color: colorScheme.error,
-                            size: 16,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Type badge
-                    Positioned(
-                      bottom: 8,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.75),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          item.mediaType == 'series' ? 'سریال' : 'فیلم',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // Title
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text(
-                  item.mediaTitle,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    height: 1.3,
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

@@ -2,30 +2,46 @@ import 'package:go_router/go_router.dart';
 
 import '../../data/models/media/cast.dart';
 import '../../data/models/media/media.dart';
+import '../../presentation/screens/details/movie_detail_screen.dart';
 import '../../presentation/screens/home/home_screen.dart';
 import '../../presentation/screens/person/person_detail_screen.dart';
-import '../../presentation/screens/search/search_screen.dart';
-import '../../presentation/screens/details/movie_detail_screen.dart';
 import '../../presentation/screens/profile/profile_screen.dart';
+import '../../presentation/screens/search/search_screen.dart';
+import '../../presentation/widgets/navigation/main_shell.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
   debugLogDiagnostics: true,
   routes: [
-    GoRoute(
-      path: '/',
-      name: 'home',
-      builder: (context, state) => const HomeScreen(),
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) => MainShell(
+        navigationShell: navigationShell,
+      ),
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/',
+              name: 'home',
+              builder: (context, state) => const HomeScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/profile',
+              name: 'profile',
+              builder: (context, state) => const ProfileScreen(),
+            ),
+          ],
+        ),
+      ],
     ),
     GoRoute(
       path: '/search',
       name: 'search',
       builder: (context, state) => const SearchScreen(),
-    ),
-    GoRoute(
-      path: '/profile',
-      name: 'profile',
-      builder: (context, state) => const ProfileScreen(),
     ),
     GoRoute(
       path: '/detail',

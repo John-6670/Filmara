@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/media/media_detail.dart';
 import '../../../../data/models/user/user_activity.dart';
 import '../../../../providers/user_activity_provider.dart';
+import '../app_snackbar.dart';
 
 class DetailActionButtons extends StatelessWidget {
   final MediaDetail media;
@@ -31,195 +33,120 @@ class DetailActionButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).colorScheme.primary;
-    final onSurfaceColor = Theme.of(context).colorScheme.onSurface;
-    final outlineColor = Theme.of(context).colorScheme.outline;
     final activity = context.watch<UserActivityProvider>();
 
-    final hasValidMedia = !isLoading && media.url.isNotEmpty && media.url != '/nothing';
+    final hasValidMedia =
+        !isLoading && media.url.isNotEmpty && media.url != '/nothing';
     final isSeries = media.type == 'series';
-    final isWatched = hasValidMedia && !isSeries && activity.isMovieWatched(media.url);
+    final isWatched =
+        hasValidMedia && !isSeries && activity.isMovieWatched(media.url);
     final inWatchlist = hasValidMedia && activity.isInWatchlistSync(media.url);
     final isFavorite = hasValidMedia && activity.isFavoriteSync(media.url);
 
-    return Column(
-      children: [
-        // Main action buttons (Download, Play)
-        SizedBox(
-          width: double.infinity,
-          height: 45,
-          child: ElevatedButton.icon(
-            onPressed: isLoading ? null : onDownloadPressed,
-            icon: const Icon(Icons.download, size: 20),
-            label: const Text(
-              'دانلود',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: primaryColor,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(30),
-              ),
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        SizedBox(
-          width: double.infinity,
-          height: 45,
-          child: OutlinedButton.icon(
-            onPressed: isLoading ? null : onPlayPressed,
-            icon: const Icon(Icons.play_arrow, size: 20),
-            label: const Text(
-              'پخش',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: onSurfaceColor,
-              side: BorderSide(color: outlineColor),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(30),
-              ),
-            ),
-          ),
-        ),
-
-        const SizedBox(height: 12),
-
-        // Watchlist & Favorites row
-        Directionality(
-          textDirection: TextDirection.rtl,
-          child: Row(
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Column(
+        children: [
+          // Side-by-side primary Play & Download row
+          Row(
             children: [
               Expanded(
                 child: SizedBox(
-                  height: 42,
-                  child: OutlinedButton.icon(
-                    onPressed: hasValidMedia
-                        ? () async {
-                            final added = await activity.toggleWatchlist(
-                              _toWatchlistItem(isFavorite: false),
-                            );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    added
-                                        ? 'به لیست تماشا اضافه شد'
-                                        : 'از لیست تماشا حذف شد',
-                                    textDirection: TextDirection.rtl,
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            }
-                          }
-                        : null,
-                    icon: Icon(
-                      inWatchlist ? Icons.bookmark : Icons.bookmark_border,
-                      size: 18,
-                    ),
-                    label: Text(
-                      inWatchlist ? 'در لیست تماشا' : 'لیست تماشا',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor:
-                          inWatchlist ? primaryColor : onSurfaceColor,
-                      side: BorderSide(
-                        color: inWatchlist ? primaryColor : outlineColor,
-                      ),
-                      backgroundColor: inWatchlist
-                          ? primaryColor.withValues(alpha: 0.12)
-                          : Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: isLoading ? null : onPlayPressed,
+                    icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                    label: const Text('پخش'),
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: SizedBox(
-                  height: 42,
+                  height: 48,
                   child: OutlinedButton.icon(
-                    onPressed: hasValidMedia
-                        ? () async {
-                            final added = await activity.toggleFavorite(
-                              _toWatchlistItem(isFavorite: true),
-                            );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    added
-                                        ? 'به علاقه‌مندی‌ها اضافه شد'
-                                        : 'از علاقه‌مندی‌ها حذف شد',
-                                    textDirection: TextDirection.rtl,
-                                  ),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            }
-                          }
-                        : null,
-                    icon: Icon(
-                      isFavorite ? Icons.favorite : Icons.favorite_border,
-                      size: 18,
-                    ),
-                    label: Text(
-                      isFavorite ? 'مورد علاقه' : 'علاقه‌مندی',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 13),
-                    ),
+                    onPressed: isLoading ? null : onDownloadPressed,
+                    icon: const Icon(Icons.download_rounded, size: 20),
+                    label: const Text('دانلود'),
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: isFavorite
-                          ? Theme.of(context).colorScheme.secondary
-                          : onSurfaceColor,
-                      side: BorderSide(
-                        color: isFavorite
-                            ? Theme.of(context).colorScheme.secondary
-                            : outlineColor,
-                      ),
-                      backgroundColor: isFavorite
-                          ? Theme.of(context)
-                              .colorScheme
-                              .secondary
-                              .withValues(alpha: 0.12)
-                          : Colors.transparent,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
+                      backgroundColor: AppColors.surfaceElevated,
+                      foregroundColor: AppColors.inkPrimary,
+                      side: const BorderSide(color: AppColors.border),
                     ),
                   ),
                 ),
               ),
             ],
           ),
-        ),
 
-        // Movie watched toggle button (series use SeriesEpisodesSection)
-        if (!isSeries) ...[
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 42,
-            child: OutlinedButton.icon(
-              onPressed: hasValidMedia
-                  ? () async {
+
+          // Secondary action pills: Watchlist, Favorite, (Movie Watched)
+          Row(
+            children: [
+              Expanded(
+                child: _SecondaryActionPill(
+                  icon: inWatchlist
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  label: inWatchlist ? 'در لیست' : 'لیست تماشا',
+                  active: inWatchlist,
+                  activeColor: AppColors.accent,
+                  enabled: hasValidMedia,
+                  onTap: () async {
+                    final added = await activity.toggleWatchlist(
+                      _toWatchlistItem(isFavorite: false),
+                    );
+                    if (context.mounted) {
+                      AppSnackBar.showInfo(
+                        context,
+                        added
+                            ? 'به لیست تماشا اضافه شد'
+                            : 'از لیست تماشا حذف شد',
+                        duration: const Duration(seconds: 2),
+                      );
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _SecondaryActionPill(
+                  icon: isFavorite
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  label: isFavorite ? 'علاقه‌مندی' : 'پسندیدن',
+                  active: isFavorite,
+                  activeColor: AppColors.favorite,
+                  enabled: hasValidMedia,
+                  onTap: () async {
+                    final added = await activity.toggleFavorite(
+                      _toWatchlistItem(isFavorite: true),
+                    );
+                    if (context.mounted) {
+                      AppSnackBar.showInfo(
+                        context,
+                        added
+                            ? 'به علاقه‌مندی‌ها اضافه شد'
+                            : 'از علاقه‌مندی‌ها حذف شد',
+                        duration: const Duration(seconds: 2),
+                      );
+                    }
+                  },
+                ),
+              ),
+              if (!isSeries) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _SecondaryActionPill(
+                    icon: isWatched
+                        ? Icons.check_circle_rounded
+                        : Icons.check_circle_outline_rounded,
+                    label: isWatched ? 'دیده شده' : 'دیده‌ام',
+                    active: isWatched,
+                    activeColor: AppColors.watched,
+                    enabled: hasValidMedia,
+                    onTap: () async {
                       final nowWatched = await activity.toggleMovieWatched(
                         mediaUrl: media.url,
                         postId: media.postId,
@@ -227,48 +154,91 @@ class DetailActionButtons extends StatelessWidget {
                         mediaPoster: media.posterUrl,
                       );
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              nowWatched
-                                  ? 'به عنوان تماشا شده علامت‌گذاری شد'
-                                  : 'علامت تماشا شده برداشته شد',
-                              textDirection: TextDirection.rtl,
-                            ),
-                            behavior: SnackBarBehavior.floating,
-                          ),
+                        AppSnackBar.showInfo(
+                          context,
+                          nowWatched
+                              ? 'به عنوان تماشا شده علامت‌گذاری شد'
+                              : 'علامت تماشا شده برداشته شد',
+                          duration: const Duration(seconds: 2),
                         );
                       }
-                    }
-                  : null,
-              icon: Icon(
-                isWatched ? Icons.check_circle : Icons.check_circle_outline,
-                size: 20,
-              ),
-              label: Text(
-                isWatched ? 'تماشا شده' : 'علامت‌گذاری به عنوان تماشا شده',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+                    },
+                  ),
                 ),
-              ),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: isWatched ? Colors.green : onSurfaceColor,
-                side: BorderSide(
-                  color: isWatched ? Colors.green : outlineColor,
-                  width: 1.5,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                backgroundColor: isWatched
-                    ? Colors.green.withValues(alpha: 0.12)
-                    : Colors.transparent,
-              ),
-            ),
+              ],
+            ],
           ),
         ],
-      ],
+      ),
+    );
+  }
+}
+
+class _SecondaryActionPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final Color activeColor;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  const _SecondaryActionPill({
+    required this.icon,
+    required this.label,
+    required this.active,
+    required this.activeColor,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: enabled ? onTap : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        height: 42,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: active
+              ? activeColor.withValues(alpha: 0.14)
+              : AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: active
+                ? activeColor.withValues(alpha: 0.6)
+                : AppColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color: enabled
+                  ? (active ? activeColor : AppColors.inkPrimary)
+                  : AppColors.inkSecondary.withValues(alpha: 0.4),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                  color: enabled
+                      ? (active ? activeColor : AppColors.inkPrimary)
+                      : AppColors.inkSecondary.withValues(alpha: 0.4),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

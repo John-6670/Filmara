@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../../core/theme/app_theme.dart';
+
 class PosterSkeleton extends StatelessWidget {
   final double? width;
   final double? height;
@@ -10,19 +12,19 @@ class PosterSkeleton extends StatelessWidget {
     super.key,
     this.width,
     this.height = 180,
-    this.borderRadius = 12,
+    this.borderRadius = 16,
   });
 
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: Colors.grey[850]!,
-      highlightColor: Colors.grey[700]!,
+      baseColor: AppColors.surface,
+      highlightColor: AppColors.surfaceElevated,
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: Colors.grey[900],
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(borderRadius),
         ),
       ),
@@ -39,19 +41,19 @@ class TextSkeleton extends StatelessWidget {
     super.key,
     this.width = double.infinity,
     this.height = 16,
-    this.borderRadius = 4,
+    this.borderRadius = 6,
   });
 
   @override
   Widget build(BuildContext context) {
     return Shimmer.fromColors(
-      baseColor: Colors.grey[850]!,
-      highlightColor: Colors.grey[700]!,
+      baseColor: AppColors.surface,
+      highlightColor: AppColors.surfaceElevated,
       child: Container(
         width: width,
         height: height,
         decoration: BoxDecoration(
-          color: Colors.grey[900],
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(borderRadius),
         ),
       ),
@@ -64,16 +66,16 @@ class MovieCardSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 140,
+    return const SizedBox(
+      width: 144,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          PosterSkeleton(width: 140, height: 200),
-          const SizedBox(height: 8),
-          TextSkeleton(width: 110, height: 14),
-          const SizedBox(height: 6),
-          TextSkeleton(width: 70, height: 12),
+          PosterSkeleton(width: 144, height: 210, borderRadius: 16),
+          SizedBox(height: 8),
+          TextSkeleton(width: 112, height: 14),
+          SizedBox(height: 6),
+          TextSkeleton(width: 68, height: 12),
         ],
       ),
     );

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/media/person_detail.dart';
 import '../../../providers/person_provider.dart';
 import '../../widgets/skeletons.dart';
@@ -41,12 +42,12 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
+        backgroundColor: AppColors.canvas,
         appBar: AppBar(
+          backgroundColor: AppColors.canvas,
           title: Text(
             widget.name.isNotEmpty ? widget.name : 'صفحه بازیگر',
             maxLines: 1,
@@ -66,21 +67,32 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.error_outline_rounded,
-                        size: 56,
-                        color: colorScheme.error,
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: const Icon(
+                          Icons.error_outline_rounded,
+                          size: 40,
+                          color: AppColors.danger,
+                        ),
                       ),
                       const SizedBox(height: 16),
                       Text(
                         provider.error!,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 16),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          color: AppColors.inkPrimary,
+                        ),
                       ),
                       const SizedBox(height: 20),
                       FilledButton.icon(
                         onPressed: () => provider.loadPerson(widget.personUrl),
-                        icon: const Icon(Icons.refresh),
+                        icon: const Icon(Icons.refresh_rounded),
                         label: const Text('تلاش مجدد'),
                       ),
                     ],
@@ -91,7 +103,12 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
 
             final person = provider.person;
             if (person == null) {
-              return const Center(child: Text('اطلاعاتی یافت نشد'));
+              return const Center(
+                child: Text(
+                  'اطلاعاتی یافت نشد',
+                  style: TextStyle(color: AppColors.inkSecondary),
+                ),
+              );
             }
 
             final movieCount =
@@ -115,7 +132,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -123,38 +140,44 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF141414),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: colorScheme.outline),
+                            color: AppColors.surface,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: AppColors.border),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
+                              Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                clipBehavior: Clip.antiAlias,
                                 child: SizedBox(
-                                  width: 100,
-                                  height: 135,
+                                  width: 102,
+                                  height: 138,
                                   child: (photo != null && photo.isNotEmpty)
                                       ? CachedNetworkImage(
                                           imageUrl: photo,
                                           fit: BoxFit.cover,
                                           placeholder: (_, _) => Container(
-                                            color: Colors.grey[800],
+                                            color: AppColors.surfaceElevated,
                                           ),
                                           errorWidget: (_, _, _) => Container(
-                                            color: Colors.grey[800],
+                                            color: AppColors.surfaceElevated,
                                             child: const Icon(
-                                              Icons.person,
-                                              size: 44,
+                                              Icons.person_outline_rounded,
+                                              size: 42,
+                                              color: AppColors.inkSecondary,
                                             ),
                                           ),
                                         )
                                       : Container(
-                                          color: Colors.grey[800],
+                                          color: AppColors.surfaceElevated,
                                           child: const Icon(
-                                            Icons.person,
-                                            size: 44,
+                                            Icons.person_outline_rounded,
+                                            size: 42,
+                                            color: AppColors.inkSecondary,
                                           ),
                                         ),
                                 ),
@@ -168,7 +191,8 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                                       person.name,
                                       style: const TextStyle(
                                         fontSize: 22,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.inkPrimary,
                                       ),
                                     ),
                                     if (person.englishName != null &&
@@ -177,10 +201,10 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                                       Text(
                                         person.englishName!,
                                         textDirection: TextDirection.ltr,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          color: colorScheme.onSurface
-                                              .withValues(alpha: 0.7),
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          color: AppColors.accent,
+                                          fontWeight: FontWeight.w500,
                                         ),
                                       ),
                                     ],
@@ -191,10 +215,9 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                                             const EdgeInsets.only(bottom: 4),
                                         child: Text(
                                           fact,
-                                          style: TextStyle(
+                                          style: const TextStyle(
                                             fontSize: 13,
-                                            color: colorScheme.onSurface
-                                                .withValues(alpha: 0.8),
+                                            color: AppColors.inkSecondary,
                                           ),
                                         ),
                                       ),
@@ -213,9 +236,9 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF141414),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: colorScheme.outline),
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.border),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -224,7 +247,8 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                                   'زندگی‌نامه',
                                   style: TextStyle(
                                     fontSize: 15,
-                                    fontWeight: FontWeight.bold,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.inkPrimary,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
@@ -235,19 +259,20 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                                   overflow: _bioExpanded
                                       ? TextOverflow.visible
                                       : TextOverflow.ellipsis,
-                                  style: TextStyle(
+                                  style: const TextStyle(
                                     fontSize: 13,
-                                    height: 1.5,
-                                    color: colorScheme.onSurface
-                                        .withValues(alpha: 0.8),
+                                    height: 1.55,
+                                    color: AppColors.inkSecondary,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
                                 Align(
                                   alignment: Alignment.centerLeft,
                                   child: TextButton(
                                     onPressed: () => setState(
                                       () => _bioExpanded = !_bioExpanded,
+                                    ),
+                                    style: TextButton.styleFrom(
+                                      foregroundColor: AppColors.accent,
                                     ),
                                     child: Text(
                                       _bioExpanded ? 'بستن' : 'ادامه مطلب',
@@ -266,7 +291,8 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                           'آثار (${person.credits.length})',
                           style: const TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.inkPrimary,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -279,6 +305,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                               onSelected: (_) => setState(
                                 () => _filter = _CreditFilter.all,
                               ),
+                              showCheckmark: false,
                             ),
                             ChoiceChip(
                               label: Text('فیلم‌ها ($movieCount)'),
@@ -286,6 +313,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                               onSelected: (_) => setState(
                                 () => _filter = _CreditFilter.movies,
                               ),
+                              showCheckmark: false,
                             ),
                             ChoiceChip(
                               label: Text('سریال‌ها ($seriesCount)'),
@@ -293,10 +321,10 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                               onSelected: (_) => setState(
                                 () => _filter = _CreditFilter.series,
                               ),
+                              showCheckmark: false,
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
                       ],
                     ),
                   ),
@@ -306,12 +334,17 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                   const SliverToBoxAdapter(
                     child: Padding(
                       padding: EdgeInsets.all(32),
-                      child: Center(child: Text('اثری یافت نشد')),
+                      child: Center(
+                        child: Text(
+                          'اثری یافت نشد',
+                          style: TextStyle(color: AppColors.inkSecondary),
+                        ),
+                      ),
                     ),
                   )
                 else
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
                     sliver: SliverGrid(
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount:
@@ -320,7 +353,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                                 .clamp(2, 5),
                         crossAxisSpacing: 12,
                         mainAxisSpacing: 14,
-                        childAspectRatio: 0.56,
+                        childAspectRatio: 0.54,
                       ),
                       delegate: SliverChildBuilderDelegate(
                         (context, index) => _CreditCard(
@@ -340,12 +373,12 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
 
   Widget _buildSkeleton() {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       children: [
         const Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            PosterSkeleton(width: 100, height: 135, borderRadius: 12),
+            PosterSkeleton(width: 102, height: 138, borderRadius: 14),
             SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -389,7 +422,6 @@ class _CreditCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = credit.media;
-    final colorScheme = Theme.of(context).colorScheme;
 
     return GestureDetector(
       onTap: () => context.push(
@@ -401,8 +433,9 @@ class _CreditCard extends StatelessWidget {
       ),
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF1A1A1A),
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -417,20 +450,26 @@ class _CreditCard extends StatelessWidget {
                           imageUrl: media.posterUrl!,
                           fit: BoxFit.cover,
                           placeholder: (_, _) =>
-                              Container(color: Colors.grey[800]),
+                              Container(color: AppColors.surfaceElevated),
                           errorWidget: (_, _, _) => Container(
-                            color: Colors.grey[800],
+                            color: AppColors.surfaceElevated,
                             child: Icon(
-                              media.type == 'series' ? Icons.tv : Icons.movie,
-                              size: 40,
+                              media.type == 'series'
+                                  ? Icons.tv_rounded
+                                  : Icons.movie_outlined,
+                              size: 36,
+                              color: AppColors.inkSecondary,
                             ),
                           ),
                         )
                       : Container(
-                          color: Colors.grey[800],
+                          color: AppColors.surfaceElevated,
                           child: Icon(
-                            media.type == 'series' ? Icons.tv : Icons.movie,
-                            size: 40,
+                            media.type == 'series'
+                                ? Icons.tv_rounded
+                                : Icons.movie_outlined,
+                            size: 36,
+                            color: AppColors.inkSecondary,
                           ),
                         ),
                   if (media.rating != null)
@@ -443,15 +482,18 @@ class _CreditCard extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.8),
+                          color: AppColors.canvas.withValues(alpha: 0.82),
                           borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: AppColors.accent.withValues(alpha: 0.45),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
-                              Icons.star,
-                              color: Colors.amber,
+                              Icons.star_rounded,
+                              color: AppColors.accent,
                               size: 12,
                             ),
                             const SizedBox(width: 3),
@@ -459,7 +501,8 @@ class _CreditCard extends StatelessWidget {
                               media.rating!,
                               style: const TextStyle(
                                 fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.inkPrimary,
                               ),
                             ),
                           ],
@@ -476,12 +519,15 @@ class _CreditCard extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.75),
+                          color: AppColors.canvas.withValues(alpha: 0.78),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
                           media.year!,
-                          style: const TextStyle(fontSize: 11),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: AppColors.inkPrimary,
+                          ),
                         ),
                       ),
                     ),
@@ -489,7 +535,7 @@ class _CreditCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+              padding: const EdgeInsets.all(8),
               child: Column(
                 children: [
                   Text(
@@ -500,6 +546,7 @@ class _CreditCard extends StatelessWidget {
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
+                      color: AppColors.inkPrimary,
                     ),
                   ),
                   if (credit.role != null && credit.role!.isNotEmpty) ...[
@@ -509,9 +556,9 @@ class _CreditCard extends StatelessWidget {
                       maxLines: 1,
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 11,
-                        color: colorScheme.primary.withValues(alpha: 0.9),
+                        color: AppColors.accent,
                       ),
                     ),
                   ],

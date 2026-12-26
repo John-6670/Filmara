@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/media/download_link.dart';
 import '../app_snackbar.dart';
 
@@ -33,15 +34,15 @@ class DownloadLinkTile extends StatelessWidget {
   IconData _leadingIcon() {
     switch (link.type) {
       case 'subtitle':
-        return Icons.subtitles;
+        return Icons.subtitles_rounded;
       case 'dubbed':
-        return Icons.mic;
+        return Icons.mic_rounded;
       case 'audio':
-        return Icons.audiotrack;
+        return Icons.audiotrack_rounded;
       case 'none':
-        return Icons.videocam;
+        return Icons.videocam_rounded;
       default:
-        return Icons.movie;
+        return Icons.movie_outlined;
     }
   }
 
@@ -74,9 +75,7 @@ class DownloadLinkTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = link.episode != null
-        ? 'قسمت ${link.episode}'
-        : link.quality;
+    final title = link.episode != null ? 'قسمت ${link.episode}' : link.quality;
 
     final subtitleParts = <String>[
       if (link.episode != null)
@@ -88,11 +87,45 @@ class DownloadLinkTile extends StatelessWidget {
       if (_formattedSize() != null) _formattedSize()!,
     ];
 
-    return Card(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceElevated,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isWatched
+              ? AppColors.watched.withValues(alpha: 0.45)
+              : AppColors.border,
+        ),
+      ),
       child: ListTile(
-        leading: Icon(_leadingIcon()),
-        title: Text(title),
-        subtitle: Text(subtitleParts.join(' • ')),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(
+            _leadingIcon(),
+            size: 19,
+            color: isWatched ? AppColors.watched : AppColors.inkSecondary,
+          ),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.inkPrimary,
+            fontWeight: FontWeight.w600,
+            fontSize: 14.5,
+          ),
+        ),
+        subtitle: Text(
+          subtitleParts.join(' • '),
+          style: const TextStyle(
+            color: AppColors.inkSecondary,
+            fontSize: 12,
+          ),
+        ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -100,22 +133,24 @@ class DownloadLinkTile extends StatelessWidget {
               IconButton(
                 onPressed: onToggleWatched,
                 icon: Icon(
-                  isWatched ? Icons.check_circle : Icons.check_circle_outline,
+                  isWatched
+                      ? Icons.check_circle_rounded
+                      : Icons.check_circle_outline_rounded,
                 ),
                 tooltip: isWatched ? 'تماشا شده' : 'علامت‌گذاری تماشا شده',
-                color: isWatched ? Colors.green : Colors.grey[500],
+                color: isWatched ? AppColors.watched : AppColors.inkSecondary,
               ),
             IconButton(
               onPressed: () => _copyLink(context),
               icon: const Icon(Icons.link_rounded),
               tooltip: 'کپی لینک',
-              color: Colors.grey[400],
+              color: AppColors.inkSecondary,
             ),
             IconButton(
               onPressed: onTap,
               icon: Icon(icon),
               tooltip: 'دانلود/اجرا',
-              color: Theme.of(context).colorScheme.primary,
+              color: AppColors.accent,
             ),
           ],
         ),

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/episode_utils.dart';
 import '../../../core/utils/utils.dart';
 import '../../../data/models/media/download_link.dart';
 import '../../../data/models/media/media_detail.dart';
 import '../../../data/models/media/series_detail.dart';
 import '../../../providers/user_activity_provider.dart';
+import '../app_snackbar.dart';
 import 'download_link_tile.dart';
 
 class DownloadBottomSheet extends StatefulWidget {
@@ -48,7 +50,6 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
       final seasons = _availableSeasons;
       if (seasons.isNotEmpty) selectedSeason = seasons.first;
     }
-
     _resetAndSelectDefaults();
   }
 
@@ -172,252 +173,273 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
     }
   }
 
+  Widget _buildFilterChip({
+    required String label,
+    required bool selected,
+    required ValueChanged<bool> onSelected,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: FilterChip(
+        selected: selected,
+        label: Text(label),
+        onSelected: onSelected,
+        showCheckmark: false,
+        shape: const StadiumBorder(),
+        backgroundColor: AppColors.surfaceElevated,
+        selectedColor: AppColors.accentSoft,
+        side: BorderSide(
+          color: selected
+              ? AppColors.accent.withValues(alpha: 0.7)
+              : AppColors.border,
+          width: 1.2,
+        ),
+        labelStyle: TextStyle(
+          color: selected ? AppColors.accent : AppColors.inkSecondary,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          fontSize: 13,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final primaryColor = Theme.of(context).colorScheme.primary;
     final activity = context.watch<UserActivityProvider>();
 
-    return SafeArea(
-      child: SizedBox(
-        height: MediaQuery.of(context).size.height * 0.88,
-        child: Column(
-          children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 50,
-              height: 5,
-              decoration: BoxDecoration(
-                color: Colors.grey[600],
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              (widget.isDownload ?? true) ? 'دانلود' : 'پخش',
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-            ),
-
-            const SizedBox(height: 24),
-
-            // Season Filter
-            if (_isSeries) ...[
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child:
-                    Text('فصل', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 50,
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _availableSeasons.length,
-                  itemBuilder: (context, index) {
-                    final season = _availableSeasons[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: FilterChip(
-                        selected: selectedSeason == season,
-                        label: Text(season),
-                        onSelected: (selected) {
-                          setState(() {
-                            selectedSeason = selected ? season : null;
-                            selectedType = null;
-                            selectedQuality = null;
-                            _resetAndSelectDefaults();
-                          });
-                        },
-                        shape: const StadiumBorder(),
-                        backgroundColor: Colors.transparent,
-                        selectedColor: primaryColor.withValues(alpha: 0.15),
-                        checkmarkColor: primaryColor,
-                        side: BorderSide(
-                          color: selectedSeason == season
-                              ? primaryColor
-                              : primaryColor.withValues(alpha: 0.5),
-                          width: 1.5,
-                        ),
-                        labelStyle: TextStyle(
-                          color: selectedSeason == season
-                              ? primaryColor
-                              : Colors.white70,
-                          fontWeight: selectedSeason == season
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                        ),
-                      ),
-                    );
-                  },
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          border: Border(
+            top: BorderSide(color: AppColors.border),
+          ),
+        ),
+        child: SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(context).size.height * 0.86,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 12),
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppColors.border,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-            ],
-
-            // Type Filter
-            if (_availableTypes.isNotEmpty) ...[
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child:
-                    Text('نوع', style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 50,
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _availableTypes.length,
-                  itemBuilder: (context, index) {
-                    final type = _availableTypes[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: FilterChip(
-                        selected: selectedType == type,
-                        label: Text(type),
-                        onSelected: (selected) {
-                          setState(() {
-                            selectedType = selected ? type : null;
-                            selectedQuality = null;
-                          });
-                        },
-                        shape: const StadiumBorder(),
-                        backgroundColor: Colors.transparent,
-                        selectedColor: primaryColor.withValues(alpha: 0.15),
-                        checkmarkColor: primaryColor,
-                        side: BorderSide(
-                          color: selectedType == type
-                              ? primaryColor
-                              : primaryColor.withValues(alpha: 0.5),
-                          width: 1.5,
-                        ),
-                        labelStyle: TextStyle(
-                          color: selectedType == type
-                              ? primaryColor
-                              : Colors.white70,
-                        ),
-                      ),
-                    );
-                  },
+                const SizedBox(height: 18),
+                Text(
+                  (widget.isDownload ?? true) ? 'لینک‌های دانلود' : 'انتخاب پخش',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.inkPrimary,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 16),
-            ],
+                const SizedBox(height: 20),
 
-            // Quality Filter
-            if (_availableQualities.isNotEmpty) ...[
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('کیفیت',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                height: 50,
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: _availableQualities.length,
-                  itemBuilder: (context, index) {
-                    final quality = _availableQualities[index];
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 10),
-                      child: FilterChip(
-                        selected: selectedQuality == quality,
-                        label: Text(quality),
-                        onSelected: (selected) {
-                          setState(() =>
-                              selectedQuality = selected ? quality : null);
-                        },
-                        shape: const StadiumBorder(),
-                        backgroundColor: Colors.transparent,
-                        selectedColor: primaryColor.withValues(alpha: 0.15),
-                        checkmarkColor: primaryColor,
-                        side: BorderSide(
-                          color: selectedQuality == quality
-                              ? primaryColor
-                              : primaryColor.withValues(alpha: 0.5),
-                          width: 1.5,
-                        ),
-                        labelStyle: TextStyle(
-                          color: selectedQuality == quality
-                              ? primaryColor
-                              : Colors.white70,
-                        ),
+                // Season Filter
+                if (_isSeries && _availableSeasons.isNotEmpty) ...[
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      'فصل',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        color: AppColors.inkSecondary,
                       ),
-                    );
-                  },
-                ),
-              ),
-            ],
-
-            const Divider(height: 32),
-
-            Expanded(
-              child: _filteredLinks.isEmpty
-                  ? const Center(
-                      child:
-                          Text('لینکی یافت نشد', style: TextStyle(fontSize: 16)))
-                  : ListView.builder(
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 42,
+                    child: ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      itemCount: _filteredLinks.length,
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _availableSeasons.length,
                       itemBuilder: (context, index) {
-                        final link = _filteredLinks[index];
-                        final isEpisode = _isSeries &&
-                            link.episode != null &&
-                            link.episode!.trim().isNotEmpty;
-                        final epId = isEpisode
-                            ? buildEpisodeId(link.seasonIndex ?? 0, link.episode!)
-                            : null;
-                        final isWatched = isEpisode
-                            ? activity.isEpisodeWatched(
-                                widget.detail.url,
-                                epId!,
-                              )
-                            : activity.isMovieWatched(widget.detail.url);
-
-                        return DownloadLinkTile(
-                          link: link,
-                          isWatched: isWatched,
-                          onToggleWatched: () {
-                            if (isEpisode) {
-                              final sIdx = link.seasonIndex ?? 0;
-                              final sLabel = link.season ?? 'فصل ${sIdx + 1}';
-                              activity.toggleEpisodeWatched(
-                                mediaUrl: widget.detail.url,
-                                postId: widget.detail.postId,
-                                mediaTitle: widget.detail.title,
-                                mediaPoster: widget.detail.posterUrl,
-                                episodeId: epId!,
-                                seasonLabel: sLabel,
-                                episodeLabel: '$sLabel • قسمت ${link.episode}',
-                                totalEpisodes: _totalEpisodes,
-                              );
-                            } else {
-                              activity.toggleMovieWatched(
-                                mediaUrl: widget.detail.url,
-                                postId: widget.detail.postId,
-                                mediaTitle: widget.detail.title,
-                                mediaPoster: widget.detail.posterUrl,
-                              );
-                            }
+                        final season = _availableSeasons[index];
+                        return _buildFilterChip(
+                          label: season,
+                          selected: selectedSeason == season,
+                          onSelected: (selected) {
+                            setState(() {
+                              selectedSeason = selected ? season : null;
+                              _resetAndSelectDefaults();
+                            });
                           },
-                          onTap: () {
-                            _markLinkWatched(activity, link);
-                            if (widget.isDownload ?? true) {
-                              _launchDownload(context, link.url);
-                            } else {
-                              openInKMPlayer(link.url);
-                            }
-                          },
-                          icon: (widget.isDownload ?? true)
-                              ? Icons.download_rounded
-                              : Icons.play_arrow_rounded,
                         );
                       },
                     ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                // Type Filter
+                if (_availableTypes.isNotEmpty) ...[
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      'نوع',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        color: AppColors.inkSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 42,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _availableTypes.length,
+                      itemBuilder: (context, index) {
+                        final type = _availableTypes[index];
+                        return _buildFilterChip(
+                          label: type,
+                          selected: selectedType == type,
+                          onSelected: (selected) {
+                            setState(() {
+                              selectedType = selected ? type : null;
+                              selectedQuality = null;
+                            });
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+
+                // Quality Filter
+                if (_availableQualities.isNotEmpty) ...[
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      'کیفیت',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                        color: AppColors.inkSecondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 42,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _availableQualities.length,
+                      itemBuilder: (context, index) {
+                        final quality = _availableQualities[index];
+                        return _buildFilterChip(
+                          label: quality,
+                          selected: selectedQuality == quality,
+                          onSelected: (selected) {
+                            setState(() =>
+                                selectedQuality = selected ? quality : null);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Divider(height: 1, color: AppColors.border),
+                ),
+
+                Expanded(
+                  child: _filteredLinks.isEmpty
+                      ? const Center(
+                          child: Text(
+                            'لینکی یافت نشد',
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: AppColors.inkSecondary,
+                            ),
+                          ),
+                        )
+                      : ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: _filteredLinks.length,
+                          itemBuilder: (context, index) {
+                            final link = _filteredLinks[index];
+                            final isEpisode = _isSeries &&
+                                link.episode != null &&
+                                link.episode!.trim().isNotEmpty;
+                            final epId = isEpisode
+                                ? buildEpisodeId(
+                                    link.seasonIndex ?? 0,
+                                    link.episode!,
+                                  )
+                                : null;
+                            final isWatched = isEpisode
+                                ? activity.isEpisodeWatched(
+                                    widget.detail.url,
+                                    epId!,
+                                  )
+                                : activity.isMovieWatched(widget.detail.url);
+
+                            return DownloadLinkTile(
+                              link: link,
+                              isWatched: isWatched,
+                              onToggleWatched: () {
+                                if (isEpisode) {
+                                  final sIdx = link.seasonIndex ?? 0;
+                                  final sLabel =
+                                      link.season ?? 'فصل ${sIdx + 1}';
+                                  activity.toggleEpisodeWatched(
+                                    mediaUrl: widget.detail.url,
+                                    postId: widget.detail.postId,
+                                    mediaTitle: widget.detail.title,
+                                    mediaPoster: widget.detail.posterUrl,
+                                    episodeId: epId!,
+                                    seasonLabel: sLabel,
+                                    episodeLabel:
+                                        '$sLabel • قسمت ${link.episode}',
+                                    totalEpisodes: _totalEpisodes,
+                                  );
+                                } else {
+                                  activity.toggleMovieWatched(
+                                    mediaUrl: widget.detail.url,
+                                    postId: widget.detail.postId,
+                                    mediaTitle: widget.detail.title,
+                                    mediaPoster: widget.detail.posterUrl,
+                                  );
+                                }
+                              },
+                              onTap: () {
+                                _markLinkWatched(activity, link);
+                                if (widget.isDownload ?? true) {
+                                  _launchDownload(context, link.url);
+                                } else {
+                                  openInKMPlayer(link.url);
+                                }
+                              },
+                              icon: (widget.isDownload ?? true)
+                                  ? Icons.download_rounded
+                                  : Icons.play_arrow_rounded,
+                            );
+                          },
+                        ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -426,7 +448,7 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
   Future<void> _launchDownload(BuildContext context, String url) async {
     final uri = Uri.parse(url.trim());
     if (url.isEmpty) {
-      _showError(context, 'لینک دانلود نامعتبر است');
+      AppSnackBar.showError(context, 'لینک دانلود نامعتبر است');
       return;
     }
 
@@ -436,18 +458,10 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
       if (!launched) {
         await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
       }
-    } catch (e) {
+    } catch (_) {
       if (context.mounted) {
-        _showError(context, 'خطا در باز کردن لینک دانلود');
+        AppSnackBar.showError(context, 'خطا در باز کردن لینک دانلود');
       }
-    }
-  }
-
-  void _showError(BuildContext context, String message) {
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message), backgroundColor: Colors.red.shade700),
-      );
     }
   }
 }

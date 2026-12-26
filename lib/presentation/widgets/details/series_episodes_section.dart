@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/episode_utils.dart';
 import '../../../data/models/media/series_detail.dart';
 import '../../../providers/user_activity_provider.dart';
@@ -42,8 +43,7 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
     final isCompleted = totalEpisodes > 0 && watchedCount >= totalEpisodes;
     final percent = (progress * 100).round();
 
-    final colorScheme = Theme.of(context).colorScheme;
-    final barColor = isCompleted ? Colors.green : colorScheme.primary;
+    final barColor = isCompleted ? AppColors.watched : AppColors.accent;
 
     final clampedSeasonPos =
         seasons.isEmpty ? 0 : _selectedSeasonIndex.clamp(0, seasons.length - 1);
@@ -68,12 +68,12 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFF161616),
-              borderRadius: BorderRadius.circular(16),
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
                 color: isCompleted
-                    ? Colors.green.withValues(alpha: 0.5)
-                    : colorScheme.outline,
+                    ? AppColors.watched.withValues(alpha: 0.5)
+                    : AppColors.border,
               ),
             ),
             child: Column(
@@ -81,20 +81,28 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
               children: [
                 Row(
                   children: [
-                    Icon(
-                      isCompleted
-                          ? Icons.check_circle_rounded
-                          : Icons.play_circle_outline_rounded,
-                      color: barColor,
-                      size: 22,
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: barColor.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        isCompleted
+                            ? Icons.check_circle_rounded
+                            : Icons.play_arrow_rounded,
+                        color: barColor,
+                        size: 18,
+                      ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
                         'پیشرفت تماشای سریال',
                         style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.inkPrimary,
                         ),
                       ),
                     ),
@@ -104,40 +112,45 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: barColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
+                        color: barColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         totalEpisodes > 0 ? '$percent%' : '$watchedCount',
                         style: TextStyle(
                           color: barColor,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: progress,
-                    minHeight: 8,
-                    backgroundColor: Colors.grey.shade800,
-                    valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                  child: TweenAnimationBuilder<double>(
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                    tween: Tween<double>(end: progress),
+                    builder: (context, value, _) => LinearProgressIndicator(
+                      value: value,
+                      minHeight: 8,
+                      backgroundColor: AppColors.surfaceElevated,
+                      valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                    ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 9),
                 Text(
                   totalEpisodes > 0
                       ? '$watchedCount از $totalEpisodes قسمت تماشا شده'
                       : (watchedCount > 0
                           ? '$watchedCount قسمت تماشا شده'
                           : 'هنوز قسمتی تماشا نکرده‌اید'),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: colorScheme.onSurface.withValues(alpha: 0.7),
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.inkSecondary,
                   ),
                 ),
               ],
@@ -145,14 +158,18 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
           ),
 
           if (seasons.isNotEmpty) ...[
-            const SizedBox(height: 18),
+            const SizedBox(height: 20),
             const Text(
               'فصل‌ها و قسمت‌ها',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.inkPrimary,
+              ),
             ),
             const SizedBox(height: 10),
             SizedBox(
-              height: 44,
+              height: 42,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: seasons.length,
@@ -165,19 +182,22 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
                   final selected = index == clampedSeasonPos;
                   return ChoiceChip(
                     selected: selected,
-                    label: Text('${s.seasonLabel} ($sWatched/${s.episodes.length})'),
+                    label:
+                        Text('${s.seasonLabel} ($sWatched/${s.episodes.length})'),
                     onSelected: (_) =>
                         setState(() => _selectedSeasonIndex = index),
-                    selectedColor: colorScheme.primary.withValues(alpha: 0.18),
+                    selectedColor: AppColors.accentSoft,
+                    backgroundColor: AppColors.surface,
                     labelStyle: TextStyle(
-                      color: selected ? colorScheme.primary : Colors.white70,
+                      color:
+                          selected ? AppColors.accent : AppColors.inkSecondary,
                       fontWeight:
-                          selected ? FontWeight.bold : FontWeight.normal,
+                          selected ? FontWeight.w700 : FontWeight.w500,
                     ),
                     side: BorderSide(
                       color: selected
-                          ? colorScheme.primary
-                          : colorScheme.outline,
+                          ? AppColors.accent.withValues(alpha: 0.6)
+                          : AppColors.border,
                     ),
                     shape: const StadiumBorder(),
                   );
@@ -192,8 +212,9 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
                     child: Text(
                       activeSeason.seasonLabel,
                       style: const TextStyle(
-                        fontSize: 15,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w600,
+                        color: AppColors.inkPrimary,
                       ),
                     ),
                   ),
@@ -206,6 +227,11 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
                         watched: !allSeasonWatched,
                       );
                     },
+                    style: TextButton.styleFrom(
+                      foregroundColor: allSeasonWatched
+                          ? AppColors.inkSecondary
+                          : AppColors.accent,
+                    ),
                     icon: Icon(
                       allSeasonWatched
                           ? Icons.remove_done_rounded
@@ -213,9 +239,7 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
                       size: 18,
                     ),
                     label: Text(
-                      allSeasonWatched
-                          ? 'حذف تیک همه'
-                          : 'علامت‌گذاری همه',
+                      allSeasonWatched ? 'حذف تیک همه' : 'علامت‌گذاری همه',
                       style: const TextStyle(fontSize: 13),
                     ),
                   ),
@@ -224,17 +248,18 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
               const SizedBox(height: 6),
               Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF141414),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: colorScheme.outline),
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: AppColors.border),
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: activeSeason.episodes.length,
-                  separatorBuilder: (_, _) => Divider(
+                  separatorBuilder: (_, _) => const Divider(
                     height: 1,
-                    color: colorScheme.outline.withValues(alpha: 0.5),
+                    color: AppColors.border,
                   ),
                   itemBuilder: (context, index) {
                     final ep = activeSeason.episodes[index];
@@ -259,35 +284,43 @@ class _SeriesEpisodesSectionState extends State<SeriesEpisodesSection> {
                             ? Icons.check_circle_rounded
                             : Icons.radio_button_unchecked_rounded,
                         color: epWatched
-                            ? Colors.green
-                            : colorScheme.onSurface.withValues(alpha: 0.45),
+                            ? AppColors.watched
+                            : AppColors.inkSecondary.withValues(alpha: 0.6),
                       ),
                       title: Text(
                         ep.displayLabel,
                         style: TextStyle(
                           fontWeight:
-                              epWatched ? FontWeight.w600 : FontWeight.normal,
-                          color: epWatched
-                              ? colorScheme.onSurface
-                              : colorScheme.onSurface.withValues(alpha: 0.85),
+                              epWatched ? FontWeight.w700 : FontWeight.w500,
+                          color: AppColors.inkPrimary,
                         ),
                       ),
                       subtitle: Text(
                         ep.minutes != null && ep.minutes! > 0
                             ? '${ep.episodeId} • ${ep.minutes} دقیقه'
                             : ep.episodeId,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colorScheme.onSurface.withValues(alpha: 0.55),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.inkSecondary,
                         ),
                       ),
                       trailing: epWatched
-                          ? const Text(
-                              'دیده‌شده',
-                              style: TextStyle(
-                                color: Colors.green,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.watched.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Text(
+                                'دیده‌شده',
+                                style: TextStyle(
+                                  color: AppColors.watched,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             )
                           : null,
