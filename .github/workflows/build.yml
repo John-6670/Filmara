@@ -155,6 +155,17 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Set iOS deployment target to 15.5
+        shell: bash
+        run: |
+          if [ -f ios/Podfile ]; then
+            sed -i '' "s/^# platform :ios.*/platform :ios, '15.5'/" ios/Podfile
+            sed -i '' "s/^platform :ios.*/platform :ios, '15.5'/" ios/Podfile
+          fi
+          if [ -f ios/Runner.xcodeproj/project.pbxproj ]; then
+            sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g" ios/Runner.xcodeproj/project.pbxproj
+          fi
+
       - name: Build iOS (no codesign)
         run: flutter build ios --release --no-codesign
 
