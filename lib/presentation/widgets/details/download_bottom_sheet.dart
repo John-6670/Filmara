@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/utils/episode_utils.dart';
 import '../../../core/utils/utils.dart';
-import '../../../data/models/media/media_detail.dart';
 import '../../../data/models/media/download_link.dart';
+import '../../../data/models/media/media_detail.dart';
+import '../../../data/models/media/series_detail.dart';
+import '../../../providers/user_activity_provider.dart';
 import 'download_link_tile.dart';
 
 class DownloadBottomSheet extends StatefulWidget {
@@ -13,7 +17,7 @@ class DownloadBottomSheet extends StatefulWidget {
   const DownloadBottomSheet({
     super.key,
     required this.detail,
-    this.isDownload
+    this.isDownload,
   });
 
   @override
@@ -24,10 +28,18 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
   String? selectedSeason;
   String? selectedType;
   String? selectedQuality;
+  late final int _totalEpisodes;
 
   @override
   void initState() {
     super.initState();
+    final d = widget.detail;
+    if (d is SeriesDetail) {
+      final seasons = extractSeriesSeasons(d);
+      _totalEpisodes = resolveTotalEpisodes(d, seasons);
+    } else {
+      _totalEpisodes = 0;
+    }
     _initDefaultSelections();
   }
 
@@ -41,11 +53,9 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
   }
 
   void _resetAndSelectDefaults() {
-    // Reset
     selectedType = null;
     selectedQuality = null;
 
-    // Auto-select first available
     final types = _availableTypes;
     if (types.isNotEmpty) selectedType = types.first;
 
@@ -53,7 +63,9 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
     if (qualities.isNotEmpty) selectedQuality = qualities.first;
   }
 
-  bool get _isSeries => widget.detail.downloadLinks.any((e) => e.season != null);
+  bool get _isSeries =>
+      widget.detail.type == 'series' ||
+      widget.detail.downloadLinks.any((e) => e.season != null);
 
   String _typeLabel(String type) {
     switch (type) {
@@ -72,9 +84,17 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
 
   List<DownloadLink> get _filteredLinks {
     return widget.detail.downloadLinks.where((link) {
-      if (_isSeries && selectedSeason != null && link.season != selectedSeason) return false;
-      if (selectedType != null && _typeLabel(link.type) != selectedType) return false;
-      if (selectedQuality != null && link.quality != selectedQuality) return false;
+      if (_isSeries &&
+          selectedSeason != null &&
+          link.season != selectedSeason) {
+        return false;
+      }
+      if (selectedType != null && _typeLabel(link.type) != selectedType) {
+        return false;
+      }
+      if (selectedQuality != null && link.quality != selectedQuality) {
+        return false;
+      }
       return true;
     }).toList();
   }
@@ -112,7 +132,9 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
 
   List<DownloadLink> get _filteredLinksBySeason =>
       _isSeries && selectedSeason != null
-          ? widget.detail.downloadLinks.where((l) => l.season == selectedSeason).toList()
+          ? widget.detail.downloadLinks
+              .where((l) => l.season == selectedSeason)
+              .toList()
           : widget.detail.downloadLinks;
 
   List<DownloadLink> get _filteredLinksBySeasonAndType =>
@@ -121,9 +143,39 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
         return _typeLabel(link.type) == selectedType;
       }).toList();
 
+  Future<void> _markLinkWatched(
+    UserActivityProvider activity,
+    DownloadLink link,
+  ) async {
+    final detail = widget.detail;
+    if (_isSeries && link.episode != null && link.episode!.trim().isNotEmpty) {
+      final sIdx = link.seasonIndex ?? 0;
+      final epId = buildEpisodeId(sIdx, link.episode!);
+      final sLabel = link.season ?? 'فصل ${sIdx + 1}';
+      await activity.markEpisodeWatched(
+        mediaUrl: detail.url,
+        postId: detail.postId,
+        mediaTitle: detail.title,
+        mediaPoster: detail.posterUrl,
+        episodeId: epId,
+        seasonLabel: sLabel,
+        episodeLabel: '$sLabel • قسمت ${link.episode}',
+        totalEpisodes: _totalEpisodes,
+      );
+    } else {
+      await activity.markMovieWatched(
+        mediaUrl: detail.url,
+        postId: detail.postId,
+        mediaTitle: detail.title,
+        mediaPoster: detail.posterUrl,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final primaryColor = Theme.of(context).colorScheme.primary;
+    final activity = context.watch<UserActivityProvider>();
 
     return SafeArea(
       child: SizedBox(
@@ -151,7 +203,8 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
             if (_isSeries) ...[
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('فصل', style: TextStyle(fontWeight: FontWeight.bold)),
+                child:
+                    Text('فصل', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 8),
               SizedBox(
@@ -177,15 +230,21 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
                         },
                         shape: const StadiumBorder(),
                         backgroundColor: Colors.transparent,
-                        selectedColor: primaryColor.withOpacity(0.15),
+                        selectedColor: primaryColor.withValues(alpha: 0.15),
                         checkmarkColor: primaryColor,
                         side: BorderSide(
-                          color: selectedSeason == season ? primaryColor : primaryColor.withOpacity(0.5),
-                          width: 1.5
+                          color: selectedSeason == season
+                              ? primaryColor
+                              : primaryColor.withValues(alpha: 0.5),
+                          width: 1.5,
                         ),
                         labelStyle: TextStyle(
-                          color: selectedSeason == season ? primaryColor : Colors.white70,
-                          fontWeight: selectedSeason == season ? FontWeight.w600 : FontWeight.w500,
+                          color: selectedSeason == season
+                              ? primaryColor
+                              : Colors.white70,
+                          fontWeight: selectedSeason == season
+                              ? FontWeight.w600
+                              : FontWeight.w500,
                         ),
                       ),
                     );
@@ -199,7 +258,8 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
             if (_availableTypes.isNotEmpty) ...[
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('نوع', style: TextStyle(fontWeight: FontWeight.bold)),
+                child:
+                    Text('نوع', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 8),
               SizedBox(
@@ -223,14 +283,18 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
                         },
                         shape: const StadiumBorder(),
                         backgroundColor: Colors.transparent,
-                        selectedColor: primaryColor.withOpacity(0.15),
+                        selectedColor: primaryColor.withValues(alpha: 0.15),
                         checkmarkColor: primaryColor,
                         side: BorderSide(
-                          color: selectedType == type ? primaryColor : primaryColor.withOpacity(0.5),
+                          color: selectedType == type
+                              ? primaryColor
+                              : primaryColor.withValues(alpha: 0.5),
                           width: 1.5,
                         ),
                         labelStyle: TextStyle(
-                          color: selectedType == type ? primaryColor : Colors.white70,
+                          color: selectedType == type
+                              ? primaryColor
+                              : Colors.white70,
                         ),
                       ),
                     );
@@ -244,7 +308,8 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
             if (_availableQualities.isNotEmpty) ...[
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Text('کیفیت', style: TextStyle(fontWeight: FontWeight.bold)),
+                child: Text('کیفیت',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 8),
               SizedBox(
@@ -261,18 +326,23 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
                         selected: selectedQuality == quality,
                         label: Text(quality),
                         onSelected: (selected) {
-                          setState(() => selectedQuality = selected ? quality : null);
+                          setState(() =>
+                              selectedQuality = selected ? quality : null);
                         },
                         shape: const StadiumBorder(),
                         backgroundColor: Colors.transparent,
-                        selectedColor: primaryColor.withOpacity(0.15),
+                        selectedColor: primaryColor.withValues(alpha: 0.15),
                         checkmarkColor: primaryColor,
                         side: BorderSide(
-                          color: selectedQuality == quality ? primaryColor : primaryColor.withOpacity(0.5),
+                          color: selectedQuality == quality
+                              ? primaryColor
+                              : primaryColor.withValues(alpha: 0.5),
                           width: 1.5,
                         ),
                         labelStyle: TextStyle(
-                          color: selectedQuality == quality ? primaryColor : Colors.white70,
+                          color: selectedQuality == quality
+                              ? primaryColor
+                              : Colors.white70,
                         ),
                       ),
                     );
@@ -285,23 +355,67 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
 
             Expanded(
               child: _filteredLinks.isEmpty
-                  ? const Center(child: Text('لینکی یافت نشد', style: TextStyle(fontSize: 16)))
+                  ? const Center(
+                      child:
+                          Text('لینکی یافت نشد', style: TextStyle(fontSize: 16)))
                   : ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: _filteredLinks.length,
-                itemBuilder: (context, index) {
-                  final link = _filteredLinks[index];
-                  return DownloadLinkTile(
-                    link: link,
-                    onTap: () => (widget.isDownload ?? true)
-                      ? _launchDownload(context, link.url)
-                      : openInKMPlayer(link.url),
-                    icon: (widget.isDownload ?? true)
-                        ? Icons.download_rounded
-                        : Icons.play_arrow_rounded
-                  );
-                },
-              ),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _filteredLinks.length,
+                      itemBuilder: (context, index) {
+                        final link = _filteredLinks[index];
+                        final isEpisode = _isSeries &&
+                            link.episode != null &&
+                            link.episode!.trim().isNotEmpty;
+                        final epId = isEpisode
+                            ? buildEpisodeId(link.seasonIndex ?? 0, link.episode!)
+                            : null;
+                        final isWatched = isEpisode
+                            ? activity.isEpisodeWatched(
+                                widget.detail.url,
+                                epId!,
+                              )
+                            : activity.isMovieWatched(widget.detail.url);
+
+                        return DownloadLinkTile(
+                          link: link,
+                          isWatched: isWatched,
+                          onToggleWatched: () {
+                            if (isEpisode) {
+                              final sIdx = link.seasonIndex ?? 0;
+                              final sLabel = link.season ?? 'فصل ${sIdx + 1}';
+                              activity.toggleEpisodeWatched(
+                                mediaUrl: widget.detail.url,
+                                postId: widget.detail.postId,
+                                mediaTitle: widget.detail.title,
+                                mediaPoster: widget.detail.posterUrl,
+                                episodeId: epId!,
+                                seasonLabel: sLabel,
+                                episodeLabel: '$sLabel • قسمت ${link.episode}',
+                                totalEpisodes: _totalEpisodes,
+                              );
+                            } else {
+                              activity.toggleMovieWatched(
+                                mediaUrl: widget.detail.url,
+                                postId: widget.detail.postId,
+                                mediaTitle: widget.detail.title,
+                                mediaPoster: widget.detail.posterUrl,
+                              );
+                            }
+                          },
+                          onTap: () {
+                            _markLinkWatched(activity, link);
+                            if (widget.isDownload ?? true) {
+                              _launchDownload(context, link.url);
+                            } else {
+                              openInKMPlayer(link.url);
+                            }
+                          },
+                          icon: (widget.isDownload ?? true)
+                              ? Icons.download_rounded
+                              : Icons.play_arrow_rounded,
+                        );
+                      },
+                    ),
             ),
           ],
         ),
@@ -317,12 +431,15 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
     }
 
     try {
-      final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      final launched =
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!launched) {
         await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
       }
     } catch (e) {
-      _showError(context, 'خطا در باز کردن لینک دانلود');
+      if (context.mounted) {
+        _showError(context, 'خطا در باز کردن لینک دانلود');
+      }
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:html/parser.dart' as html_parser;
 import '../../data/models/api/series_box.dart';
 import '../../data/models/media/cast.dart';
 import '../../data/models/media/download_link.dart';
+import '../constants/app_constants.dart';
 import '../utils/utils.dart';
 
 SeriesBox? parseSeriesBox(String html) {
@@ -161,11 +162,21 @@ List<Cast> parseCredits(String html) {
           ? resolveImage(imgSrc)
           : null;
 
+      final rawHref = card.attributes['href']?.trim();
+      String? personUrl;
+      if (rawHref != null && rawHref.isNotEmpty) {
+        personUrl = rawHref.startsWith('http://') ||
+                rawHref.startsWith('https://')
+            ? rawHref
+            : '${AppConstants.baseurl}${rawHref.startsWith('/') ? rawHref : '/$rawHref'}';
+      }
+
       cast.add(
         Cast(
           name: decodeEntities(name),
           role: role != null && role.isNotEmpty ? decodeEntities(role) : null,
           imageUrl: resolvedImg != null && resolvedImg.isNotEmpty ? resolvedImg : null,
+          url: personUrl,
         ),
       );
     }

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../core/exceptions/app_exception.dart';
+import '../data/models/media/cast.dart';
 import '../data/models/media/media.dart';
 import '../presenters/search_presenter.dart';
-import '../core/exceptions/app_exception.dart';
 
 class SearchProvider extends ChangeNotifier {
   final SearchPresenter presenter;
@@ -13,14 +14,17 @@ class SearchProvider extends ChangeNotifier {
   String? _error;
 
   List<Media> _results = [];
+  List<Cast> _people = [];
 
   bool get isLoading => _isLoading;
   String? get error => _error;
   List<Media> get results => _results;
+  List<Cast> get people => _people;
 
   Future<void> search(String query) async {
     if (query.trim().isEmpty) {
       _results = [];
+      _people = [];
       notifyListeners();
       return;
     }
@@ -28,10 +32,11 @@ class SearchProvider extends ChangeNotifier {
     try {
       _isLoading = true;
       _error = null;
-
       notifyListeners();
 
-      _results = await presenter.search(query);
+      final res = await presenter.searchAll(query);
+      _results = res.media;
+      _people = res.people;
     } catch (e) {
       if (e is AppException) {
         _error = e.message;
@@ -46,6 +51,7 @@ class SearchProvider extends ChangeNotifier {
 
   void clear() {
     _results = [];
+    _people = [];
     notifyListeners();
   }
 }

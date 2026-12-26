@@ -70,6 +70,10 @@ class F2mApiService {
     return client.getText('/credits/$postId/');
   }
 
+  Future<String> getPersonHtml(String urlOrPath) {
+    return client.getText(urlOrPath);
+  }
+
   Future<String?> getBackdropFromMedia(int postId, {int? excludeMediaId}) async {
     final data = await client.getJson(
       '${AppConstants.wpJsonPath}/media',

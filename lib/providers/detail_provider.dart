@@ -29,6 +29,7 @@ class DetailProvider extends ChangeNotifier {
     try {
       _isLoading = true;
       _error = null;
+      _detail = null;
 
       notifyListeners();
 

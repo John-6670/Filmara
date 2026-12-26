@@ -4,6 +4,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../../data/models/home/home_data.dart';
 import '../../data/models/media/media_detail.dart';
 import '../../data/models/media/movie_detail.dart';
+import '../../data/models/media/person_detail.dart';
 import '../../data/models/media/series_detail.dart';
 
 class CacheService {
@@ -12,7 +13,7 @@ class CacheService {
   static const watchedBox = 'user_watched';
   static const watchlistBox = 'user_watchlist';
   static const favoritesBox = 'user_favorites';
-  static const _cacheVersion = 4;
+  static const _cacheVersion = 5;
   static const _cacheVersionKey = 'cache_version';
 
   Future<void> init() async {
@@ -126,6 +127,33 @@ class CacheService {
 
     final age = DateTime.now().millisecondsSinceEpoch - timestamp;
 
+    return age < const Duration(minutes: 30).inMilliseconds;
+  }
+
+  Future<void> cachePerson(PersonDetail detail, String key) async {
+    final box = Hive.box(detailBox);
+    await box.put('person:$key', detail.toJson());
+    await box.put(
+      'person_timestamp:$key',
+      DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  PersonDetail? getCachedPerson(String key) {
+    try {
+      final json = Hive.box(detailBox).get('person:$key');
+      if (json == null || json is! Map) return null;
+      return PersonDetail.fromJson(Map<String, dynamic>.from(json));
+    } catch (e) {
+      debugPrint(e.toString());
+      return null;
+    }
+  }
+
+  bool isPersonCacheValid(String key) {
+    final timestamp = Hive.box(detailBox).get('person_timestamp:$key');
+    if (timestamp is! int) return false;
+    final age = DateTime.now().millisecondsSinceEpoch - timestamp;
     return age < const Duration(minutes: 30).inMilliseconds;
   }
 }

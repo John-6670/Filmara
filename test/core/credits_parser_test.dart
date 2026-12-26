@@ -12,5 +12,7 @@ void main() {
     expect(cast.first.name, 'برایان کرانستون');
     expect(cast.first.role, 'ستاره');
     expect(cast.first.imageUrl, startsWith('https://intocdn.top/'));
+    expect(cast.first.url, contains('/person/'));
+    expect(cast.first.slug, isNotEmpty);
   });
 }

@@ -7,11 +7,14 @@ import '../models/media/cast.dart';
 import '../models/media/media.dart';
 import '../models/media/media_detail.dart';
 import '../models/media/movie_detail.dart';
+import '../models/media/person_detail.dart';
 import '../models/media/series_detail.dart';
 
+import '../../core/constants/app_constants.dart';
 import '../../core/services/cache_service.dart';
 import '../../core/services/download_box_parser.dart';
 import '../../core/services/f2m_api_service.dart';
+import '../../core/services/person_parser.dart';
 import '../../core/utils/utils.dart';
 
 class MediaRepositoryImpl implements MediaRepository {
@@ -113,18 +116,68 @@ class MediaRepositoryImpl implements MediaRepository {
 
   @override
   Future<List<Media>> searchMedia(String query) async {
+    final res = await searchAll(query);
+    return res.media;
+  }
+
+  @override
+  Future<({List<Media> media, List<Cast> people})> searchAll(
+    String query,
+  ) async {
     final hits = await api.quickSearch(q: query, limit: 40);
 
-    // TODO: support `_kind == 'term'` for Actors page (see PLAN.md)
-    final results = hits.where((h) => h.isPost).map((h) => h.toMedia()).toList();
-
-    for (final media in results) {
+    final mediaResults =
+        hits.where((h) => h.isPost).map((h) => h.toMedia()).toList();
+    for (final media in mediaResults) {
       if (media.postId != null) {
         _mediaById[media.postId!] = media;
       }
     }
 
-    return results;
+    final people = <Cast>[];
+    final seenPeople = <String>{};
+    for (final hit in hits) {
+      if (hit.kind != 'term' || hit.url.isEmpty) continue;
+      final fullUrl = hit.url.startsWith('http://') ||
+              hit.url.startsWith('https://')
+          ? hit.url
+          : '${AppConstants.baseurl}${hit.url.startsWith('/') ? hit.url : '/${hit.url}'}';
+      if (!seenPeople.add(fullUrl)) continue;
+      final displayName = (hit.titleFa != null && hit.titleFa!.trim().isNotEmpty)
+          ? decodeEntities(hit.titleFa!).trim()
+          : decodeEntities(hit.title).trim();
+      final resolvedImg = (hit.image != null && hit.image!.trim().isNotEmpty)
+          ? resolveImage(hit.image)
+          : null;
+      people.add(
+        Cast(
+          name: displayName,
+          role: 'بازیگر',
+          imageUrl:
+              resolvedImg != null && resolvedImg.isNotEmpty ? resolvedImg : null,
+          url: fullUrl,
+        ),
+      );
+    }
+
+    return (media: mediaResults, people: people);
+  }
+
+  @override
+  Future<PersonDetail> getPersonDetail(String url) async {
+    final fullUrl = url.startsWith('http://') || url.startsWith('https://')
+        ? url
+        : '${AppConstants.baseurl}${url.startsWith('/') ? url : '/$url'}';
+
+    if (cache.isPersonCacheValid(fullUrl)) {
+      final cached = cache.getCachedPerson(fullUrl);
+      if (cached != null) return cached;
+    }
+
+    final html = await api.getPersonHtml(fullUrl);
+    final detail = parsePersonPage(html, fullUrl);
+    await cache.cachePerson(detail, fullUrl);
+    return detail;
   }
 
   @override

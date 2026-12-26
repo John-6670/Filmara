@@ -16,6 +16,7 @@ import '../presenters/search_presenter.dart';
 import 'home_provider.dart';
 import 'detail_provider.dart';
 import 'search_provider.dart';
+import 'person_provider.dart';
 import '../providers/user_activity_provider.dart';
 
 
@@ -92,6 +93,12 @@ final List<SingleChildWidget> appProviders = [
   ChangeNotifierProvider<UserActivityProvider>(
     create: (context) => UserActivityProvider(
       context.read<UserActivityService>(),
+    ),
+  ),
+
+  ChangeNotifierProvider<PersonProvider>(
+    create: (context) => PersonProvider(
+      context.read<MediaRepository>(),
     ),
   ),
 ];

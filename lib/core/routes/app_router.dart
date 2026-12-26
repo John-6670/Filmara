@@ -1,7 +1,9 @@
 import 'package:go_router/go_router.dart';
 
+import '../../data/models/media/cast.dart';
 import '../../data/models/media/media.dart';
 import '../../presentation/screens/home/home_screen.dart';
+import '../../presentation/screens/person/person_detail_screen.dart';
 import '../../presentation/screens/search/search_screen.dart';
 import '../../presentation/screens/details/movie_detail_screen.dart';
 import '../../presentation/screens/profile/profile_screen.dart';
@@ -40,6 +42,22 @@ final GoRouter appRouter = GoRouter(
           postId: postId,
           type: type,
           seedMedia: seedMedia,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/person',
+      name: 'person-detail',
+      builder: (context, state) {
+        final url = state.uri.queryParameters['url'] ?? '';
+        final name = state.uri.queryParameters['name'] ?? '';
+        final image = state.uri.queryParameters['image'];
+        final seedCast = state.extra is Cast ? state.extra as Cast : null;
+        return PersonDetailScreen(
+          personUrl: url,
+          name: seedCast?.name ?? name,
+          imageUrl: seedCast?.imageUrl ??
+              ((image != null && image.isNotEmpty) ? image : null),
         );
       },
     ),

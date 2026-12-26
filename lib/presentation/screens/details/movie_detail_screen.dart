@@ -1,5 +1,6 @@
 import 'package:filmara/data/models/media/media.dart';
 import 'package:filmara/data/models/media/media_detail.dart';
+import 'package:filmara/data/models/media/series_detail.dart';
 import 'package:filmara/presentation/widgets/details/genres_section.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +13,7 @@ import '../../widgets/details/detail_action_buttons.dart';
 import '../../widgets/details/detail_description.dart';
 import '../../widgets/details/detail_cast.dart';
 import '../../widgets/details/download_bottom_sheet.dart';
+import '../../widgets/details/series_episodes_section.dart';
 
 class MovieDetailScreen extends StatefulWidget {
   final String movieUrl;
@@ -154,9 +156,16 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       const SizedBox(height: 24),
 
                       DetailActionButtons(
+                        media: media,
+                        isLoading: isLoading,
                         onPlayPressed: () => _showDownloadDialog(false),
                         onDownloadPressed: () => _showDownloadDialog(true),
                       ),
+
+                      if (!isLoading && media is SeriesDetail) ...[
+                        const SizedBox(height: 24),
+                        SeriesEpisodesSection(series: media),
+                      ],
 
                       const SizedBox(height: 28),
 

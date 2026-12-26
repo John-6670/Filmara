@@ -8,12 +8,16 @@ class DownloadLinkTile extends StatelessWidget {
   final DownloadLink link;
   final VoidCallback onTap;
   final IconData icon;
+  final bool isWatched;
+  final VoidCallback? onToggleWatched;
 
   const DownloadLinkTile({
     super.key,
     required this.link,
     required this.onTap,
     required this.icon,
+    this.isWatched = false,
+    this.onToggleWatched,
   });
 
   void _copyLink(BuildContext context) {
@@ -92,13 +96,21 @@ class DownloadLinkTile extends StatelessWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (onToggleWatched != null)
+              IconButton(
+                onPressed: onToggleWatched,
+                icon: Icon(
+                  isWatched ? Icons.check_circle : Icons.check_circle_outline,
+                ),
+                tooltip: isWatched ? 'تماشا شده' : 'علامت‌گذاری تماشا شده',
+                color: isWatched ? Colors.green : Colors.grey[500],
+              ),
             IconButton(
               onPressed: () => _copyLink(context),
               icon: const Icon(Icons.link_rounded),
               tooltip: 'کپی لینک',
               color: Colors.grey[400],
             ),
-            const SizedBox(width: 4),
             IconButton(
               onPressed: onTap,
               icon: Icon(icon),
