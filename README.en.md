@@ -8,7 +8,7 @@
 
 ![Version](https://img.shields.io/badge/version-3.0.0%2B4-E5A93C?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-Material%203-02569B?style=flat-square&logo=flutter&logoColor=white)
-![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Web-34C77B?style=flat-square)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Android%20TV%20%7C%20Windows-34C77B?style=flat-square)
 
 [فارسی](README.md) | **English**
 
@@ -30,18 +30,22 @@
 - **Cast & Crew Pages:** Dedicated person detail screen showcasing profiles and related titles.
 - **Built-in Download Manager:** Track download progress with pause, resume, delete, and direct playback via your chosen player (System default, `KMPlayer`, `VLC`, or `MX Player`).
 - **Offline Activity Tracking & Insights:** Track watched movies and individual series episodes with progress bars, watchlist, favorites, and **Watch Insights** (estimated watch time, top genres, monthly activity, and average series completion rate).
-- **Offline QR Transfer:** Export and import activity bundles via QR codes (camera scanning on mobile/web, manual backup text code on Windows). Imports merge non-destructively without overwriting existing entries.
+- **Offline QR Transfer:** Export and import activity bundles via QR codes (camera scanning on mobile, manual backup text code on Windows). Imports merge non-destructively without overwriting existing entries.
 - **Local Caching:** Hive-backed local cache for fast repeat loads.
-- **Keyboard Shortcuts (Desktop/Web):**
+- **Keyboard Shortcuts (Desktop):**
   - `Ctrl+K` or `/`: Open search
   - `Esc`: Go back
   - `F5` or `Ctrl+R`: Refresh home screen
 
+## Content Source
+
+All movie and series metadata, details, and download links in Filmara are fetched directly from **Film2Movie** (`https://www.f2mx.top`). Filmara is strictly a client interface and local tracking tool and does not host or store any media files.
+
 ## Supported Platforms
 
 - **Android** (min SDK 24)
-- **Windows** (responsive desktop window, default 1100×760, minimum 420×720)
-- **Web**
+- **Android TV** (Universal APK)
+- **Windows** (responsive desktop window)
 
 ## Tech Stack
 
@@ -81,14 +85,26 @@ lib/
 └── main.dart             # App entry point & Windows configuration
 ```
 
-## Getting Started
+## Installation & Download
 
-### Prerequisites
+Download the latest release of **Filmara** for your platform from the table below:
+
+| System | Download |
+| :--- | :--- |
+| **Android** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Universal.apk) <br> [![APK ARMv8](https://img.shields.io/badge/APK-ARMv8-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Armv8a.apk) |
+| **Android TV** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Universal.apk) |
+| **Windows** | [![Setup x64](https://img.shields.io/badge/Setup-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-3.0.0-windows-x64-setup.exe) <br> [![Portable x64](https://img.shields.io/badge/Portable-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-3.0.0-windows-x64-portable.zip) |
+
+### Building from Source (Optional)
+
+If you would like to rebuild Filmara yourself from source, follow the steps below:
+
+#### Prerequisites
 
 - **Flutter SDK** compatible with Dart `^3.11.3`
-- Platform build tooling (Android SDK / Visual Studio for Windows / Chrome for Web)
+- Platform build tooling (Android SDK / Visual Studio for Windows)
 
-### Installation & Run
+#### Setup & Run
 
 ```bash
 # Clone the repository
@@ -101,7 +117,6 @@ flutter pub get
 # Run the app
 flutter run              # Default connected device
 flutter run -d windows   # Windows desktop
-flutter run -d chrome    # Web
 ```
 
 ### Release Builds
@@ -113,9 +128,6 @@ flutter build appbundle --release
 
 # Windows
 flutter build windows --release
-
-# Web
-flutter build web --release
 ```
 
 ### Analysis & Tests

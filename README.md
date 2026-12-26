@@ -8,7 +8,7 @@
 
 ![Version](https://img.shields.io/badge/version-3.0.0%2B4-E5A93C?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-Material%203-02569B?style=flat-square&logo=flutter&logoColor=white)
-![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20Web-34C77B?style=flat-square)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Android%20TV%20%7C%20Windows-34C77B?style=flat-square)
 
 **فارسی** | [English](README.en.md)
 
@@ -32,18 +32,22 @@
 - **صفحهٔ اختصاصی بازیگران و عوامل:** مشاهدهٔ جزئیات و آثار مرتبط با هر شخص.
 - **مدیریت دانلود داخلی:** دانلود فایل‌ها با نمایش پیشرفت، توقف، ادامه، حذف فایل و پخش مستقیم با پخش‌کنندهٔ انتخابی (انتخاب سیستم، `KMPlayer`، `VLC` یا `MX Player`).
 - **پیگیری آفلاین و آمار تماشا:** ثبت فیلم‌ها و قسمت‌های دیده‌شده همراه با نوار پیشرفت سریال‌ها، لیست تماشا، علاقه‌مندی‌ها و بخش **آمار تماشا** (زمان تقریبی تماشا، ژانرهای محبوب، فعالیت ماهانه و میانگین تکمیل سریال‌ها).
-- **انتقال آفلاین با کد QR:** خروجی و ورودی تاریخچه و لیست‌ها از طریق کد QR (به‌همراه اسکن با دوربین روی موبایل/وب و کد پشتیبان متنی روی ویندوز)؛ موارد تکراری هنگام ورود بازنویسی نمی‌شوند و فقط موارد جدید ادغام می‌شوند.
+- **انتقال آفلاین با کد QR:** خروجی و ورودی تاریخچه و لیست‌ها از طریق کد QR (به‌همراه اسکن با دوربین روی موبایل و کد پشتیبان متنی روی ویندوز)؛ موارد تکراری هنگام ورود بازنویسی نمی‌شوند و فقط موارد جدید ادغام می‌شوند.
 - **کش محلی:** استفاده از Hive برای نگهداری کش محلی و بارگذاری سریع‌تر صفحات.
-- **میانبرهای صفحه‌کلید (دسکتاپ/وب):**
+- **میانبرهای صفحه‌کلید (دسکتاپ):**
   - `Ctrl+K` یا `/`: باز کردن جستجو
   - `Esc`: بازگشت به صفحهٔ قبل
   - `F5` یا `Ctrl+R`: تازه‌سازی صفحهٔ خانه
 
+## منبع محتوا
+
+تمام اطلاعات، جزئیات و لینک‌های دانلود فیلم‌ها و سریال‌ها در فیلم آرا مستقیماً از وب‌سایت **Film2Movie** (`https://www.f2mx.top`) دریافت می‌شوند. این برنامه صرفاً یک رابط کاربری و ابزار مدیریت محلی است و هیچ فایل رسانه‌ای را میزبانی یا ذخیره نمی‌کند.
+
 ## پلتفرم‌های پشتیبانی‌شده
 
 - **اندروید** (حداقل SDK 24)
-- **ویندوز** (پنجرهٔ دسکتاپ واکنش‌گرا، اندازهٔ پیش‌فرض 1100×760 و حداقل 420×720)
-- **وب**
+- **اندروید تی‌وی (Android TV)** (با نسخهٔ Universal)
+- **ویندوز** (پنجرهٔ دسکتاپ واکنش‌گرا)
 
 ## فناوری‌ها و کتابخانه‌های اصلی
 
@@ -87,14 +91,30 @@ lib/
 
 <div dir="rtl">
 
-## راه‌اندازی و اجرا
+## نصب و دانلود
 
-### پیش‌نیازها
+آخرین نسخهٔ **فیلم آرا** را می‌توانید از جدول زیر برای سیستم‌عامل خود دانلود کنید:
+
+</div>
+
+| System | Download |
+| :--- | :--- |
+| **Android** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Universal.apk) <br> [![APK ARMv8](https://img.shields.io/badge/APK-ARMv8-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Armv8a.apk) |
+| **Android TV** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Universal.apk) |
+| **Windows** | [![Setup x64](https://img.shields.io/badge/Setup-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-3.0.0-windows-x64-setup.exe) <br> [![Portable x64](https://img.shields.io/badge/Portable-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-3.0.0-windows-x64-portable.zip) |
+
+<div dir="rtl">
+
+### ساخت برنامه از سورس (اختیاری)
+
+اگر می‌خواهید برنامه را خودتان از سورس بیلد بگیرید، مراحل زیر را دنبال کنید:
+
+#### پیش‌نیازها
 
 - نصب بودن **Flutter SDK** سازگار با Dart `^3.11.3`
-- ابزارهای بیلد پلتفرم مورد نظر (Android SDK / Visual Studio برای Windows / Chrome برای Web)
+- ابزارهای بیلد پلتفرم مورد نظر (Android SDK / Visual Studio برای Windows)
 
-### مراحل نصب و اجرا
+#### مراحل نصب و اجرا
 
 </div>
 
@@ -109,7 +129,6 @@ flutter pub get
 # اجرای برنامه
 flutter run              # دستگاه پیش‌فرض
 flutter run -d windows   # ویندوز
-flutter run -d chrome    # وب
 ```
 
 <div dir="rtl">
@@ -125,9 +144,6 @@ flutter build appbundle --release
 
 # ویندوز
 flutter build windows --release
-
-# وب
-flutter build web --release
 ```
 
 <div dir="rtl">
