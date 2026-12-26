@@ -21,6 +21,10 @@ class DetailPresenter {
     );
   }
 
+  Future<List<Media>> getSimilarMedia(MediaDetail detail, {int limit = 10}) async {
+    return await repository.getSimilarMedia(detail, limit: limit);
+  }
+
   Future<void> cacheClear() async {
     await repository.clearCache();
   }

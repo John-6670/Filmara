@@ -253,6 +253,20 @@ class UserActivityService {
     await box.clear();
   }
 
+  Future<void> removeWatchedMedia(String mediaUrl) async {
+    final box = Hive.box(CacheService.watchedBox);
+    final keysToDelete = <dynamic>[];
+    for (final entry in box.toMap().entries) {
+      final map = _asMap(entry.value);
+      if (entry.key == mediaUrl || map?['mediaUrl'] == mediaUrl) {
+        keysToDelete.add(entry.key);
+      }
+    }
+    if (keysToDelete.isNotEmpty) {
+      await box.deleteAll(keysToDelete);
+    }
+  }
+
   Future<void> clearAllActivity() async {
     await Future.wait([
       Hive.box(CacheService.watchedBox).clear(),

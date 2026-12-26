@@ -13,7 +13,10 @@ class CacheService {
   static const watchedBox = 'user_watched';
   static const watchlistBox = 'user_watchlist';
   static const favoritesBox = 'user_favorites';
-  static const _cacheVersion = 5;
+  static const settingsBox = 'app_settings';
+  static const seriesUpdatesBox = 'series_updates';
+  static const downloadsBox = 'downloads_box';
+  static const _cacheVersion = 7;
   static const _cacheVersionKey = 'cache_version';
 
   Future<void> init() async {
@@ -25,6 +28,9 @@ class CacheService {
       await Hive.openBox(watchedBox);
       await Hive.openBox(watchlistBox);
       await Hive.openBox(favoritesBox);
+      await Hive.openBox(settingsBox);
+      await Hive.openBox(seriesUpdatesBox);
+      await Hive.openBox(downloadsBox);
 
       final storedVersion = home.get(_cacheVersionKey);
       if (storedVersion != _cacheVersion) {
@@ -155,5 +161,37 @@ class CacheService {
     if (timestamp is! int) return false;
     final age = DateTime.now().millisecondsSinceEpoch - timestamp;
     return age < const Duration(minutes: 30).inMilliseconds;
+  }
+
+  /// Returns all cached [MediaDetail] entries keyed by their original cache key
+  /// (and also safe when [detailBox] is not yet open in unit tests).
+  Map<String, MediaDetail> getAllCachedDetails() {
+    final result = <String, MediaDetail>{};
+    try {
+      if (!Hive.isBoxOpen(detailBox)) return result;
+      final box = Hive.box(detailBox);
+      for (final rawKey in box.keys) {
+        final key = rawKey.toString();
+        if (!key.startsWith('detail:')) continue;
+        final json = box.get(rawKey);
+        if (json is! Map) continue;
+        try {
+          final map = Map<String, dynamic>.from(json);
+          final detail = map['type'] == 'series'
+              ? SeriesDetail.fromJson(map)
+              : MovieDetail.fromJson(map);
+          final cleanKey = key.substring('detail:'.length);
+          result[cleanKey] = detail;
+          if (detail.url.isNotEmpty) {
+            result[detail.url] = detail;
+          }
+        } catch (_) {
+          // Skip malformed cached entries.
+        }
+      }
+    } catch (_) {
+      // Ignore if Hive is uninitialized.
+    }
+    return result;
   }
 }

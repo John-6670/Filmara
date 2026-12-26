@@ -6,6 +6,7 @@ import '../../../data/models/media/media.dart';
 import '../../../data/models/media/media_detail.dart';
 import '../../../data/models/media/series_detail.dart';
 import '../../../providers/detail_provider.dart';
+import '../../../providers/user_activity_provider.dart';
 import '../../widgets/details/detail_action_buttons.dart';
 import '../../widgets/details/detail_backdrop.dart';
 import '../../widgets/details/detail_cast.dart';
@@ -14,6 +15,7 @@ import '../../widgets/details/detail_info_row.dart';
 import '../../widgets/details/download_bottom_sheet.dart';
 import '../../widgets/details/genres_section.dart';
 import '../../widgets/details/series_episodes_section.dart';
+import '../../widgets/details/similar_media_section.dart';
 
 class MovieDetailScreen extends StatefulWidget {
   final String movieUrl;
@@ -21,6 +23,8 @@ class MovieDetailScreen extends StatefulWidget {
   final int? postId;
   final String? type;
   final Media? seedMedia;
+  final bool autoOpenDownload;
+  final String? targetSeason;
 
   const MovieDetailScreen({
     super.key,
@@ -29,6 +33,8 @@ class MovieDetailScreen extends StatefulWidget {
     this.postId,
     this.type,
     this.seedMedia,
+    this.autoOpenDownload = false,
+    this.targetSeason,
   });
 
   @override
@@ -36,11 +42,18 @@ class MovieDetailScreen extends StatefulWidget {
 }
 
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
+  final ScrollController _scrollController = ScrollController();
+  bool _isCollapsed = false;
+  bool _didAutoOpenDownload = false;
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<UserActivityProvider?>(context, listen: false)
+          ?.clearNewEpisodeBadge(widget.movieUrl);
       context.read<DetailProvider>().loadDetails(
             widget.movieUrl,
             postId: widget.postId,
@@ -50,7 +63,21 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     });
   }
 
-  void _showDownloadDialog(bool isDownload) {
+  void _onScroll() {
+    final collapsed = _scrollController.hasClients && _scrollController.offset > 200;
+    if (collapsed != _isCollapsed && mounted) {
+      setState(() => _isCollapsed = collapsed);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _showDownloadDialog(bool isDownload, {String? initialSeason}) {
     final detail = context.read<DetailProvider>().detail;
     if (detail == null) return;
 
@@ -61,6 +88,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       builder: (context) => DownloadBottomSheet(
         detail: detail,
         isDownload: isDownload,
+        initialSeason: initialSeason,
       ),
     );
   }
@@ -146,13 +174,31 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         var media = MediaDetail(title: 'nothing', url: '/nothing');
         if (provider.detail != null) {
           media = provider.detail!;
+          if (widget.autoOpenDownload && !_didAutoOpenDownload && !isLoading) {
+            _didAutoOpenDownload = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                _showDownloadDialog(
+                  false,
+                  initialSeason: widget.targetSeason,
+                );
+              }
+            });
+          }
         }
 
-        return Scaffold(
-          backgroundColor: AppColors.canvas,
-          body: CustomScrollView(
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            backgroundColor: AppColors.canvas,
+            body: CustomScrollView(
+            controller: _scrollController,
             slivers: [
-              DetailBackdrop(movie: media, isLoading: isLoading),
+              DetailBackdrop(
+                movie: media,
+                isLoading: isLoading,
+                isCollapsed: _isCollapsed,
+              ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
@@ -186,12 +232,17 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         cast: media.cast,
                         isLoading: isLoading,
                       ),
+                      if (!isLoading && provider.similarMedia.isNotEmpty) ...[
+                        const SizedBox(height: 28),
+                        SimilarMediaSection(items: provider.similarMedia),
+                      ],
                     ],
                   ),
                 ),
               ),
             ],
           ),
+        ),
         );
       },
     );

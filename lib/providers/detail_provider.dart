@@ -15,10 +15,12 @@ class DetailProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
   MediaDetail? _detail;
+  List<Media> _similarMedia = [];
 
   bool get isLoading => _isLoading;
   String? get error => _error;
   MediaDetail? get detail => _detail;
+  List<Media> get similarMedia => _similarMedia;
 
   Future<void> loadDetails(
     String url, {
@@ -30,6 +32,7 @@ class DetailProvider extends ChangeNotifier {
       _isLoading = true;
       _error = null;
       _detail = null;
+      _similarMedia = [];
 
       notifyListeners();
 
@@ -39,6 +42,9 @@ class DetailProvider extends ChangeNotifier {
         type: type,
         seedMedia: seedMedia,
       );
+      if (_detail != null) {
+        _loadSimilarInBackground(_detail!);
+      }
     } catch (e) {
       if (e is AppException) {
         _error = e.message;
@@ -48,6 +54,18 @@ class DetailProvider extends ChangeNotifier {
     } finally {
       _isLoading = false;
       notifyListeners();
+    }
+  }
+
+  Future<void> _loadSimilarInBackground(MediaDetail detail) async {
+    try {
+      final similar = await presenter.getSimilarMedia(detail);
+      if (_detail?.url == detail.url) {
+        _similarMedia = similar;
+        notifyListeners();
+      }
+    } catch (_) {
+      // Silently ignore recommendation errors.
     }
   }
 

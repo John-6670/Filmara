@@ -20,6 +20,7 @@ class MovieDetail extends MediaDetail {
     super.doubled,
     required super.url,
     super.synopsis,
+    super.trailerUrl,
     super.cast,
     super.comments,
     super.downloadLinks,
@@ -43,6 +44,7 @@ class MovieDetail extends MediaDetail {
       doubled: json['doubled'],
       url: json['url'] ?? '',
       synopsis: json['synopsis'],
+      trailerUrl: json['trailerUrl'],
       cast: (json['cast'] as List? ?? [])
           .map((e) => Cast.fromJson(Map<String, dynamic>.from(e)))
           .toList(),

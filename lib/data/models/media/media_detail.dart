@@ -4,6 +4,7 @@ import 'download_link.dart';
 
 class MediaDetail extends Media {
   final String? synopsis;
+  final String? trailerUrl;
   final List<Cast> cast;
   final List<String> comments;
   final List<DownloadLink> downloadLinks;
@@ -25,6 +26,7 @@ class MediaDetail extends Media {
     super.doubled,
     required super.url,
     this.synopsis,
+    this.trailerUrl,
     this.cast = const [],
     this.comments = const [],
     this.downloadLinks = const [],
@@ -35,6 +37,7 @@ class MediaDetail extends Media {
   Map<String, dynamic> toJson() => {
     ...super.toJson(),
     'synopsis': synopsis,
+    'trailerUrl': trailerUrl,
     'cast': cast.map((e) => e.toJson()).toList(),
     'comments': comments,
     'downloadLinks': downloadLinks.map((e) => e.toJson()).toList(),

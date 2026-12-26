@@ -1,4 +1,5 @@
 import '../../data/models/media/series_detail.dart';
+import '../../data/models/user/user_activity.dart';
 
 class EpisodeEntry {
   final String episodeId;
@@ -100,4 +101,81 @@ int resolveTotalEpisodes(SeriesDetail series, List<SeasonEpisodes> seasons) {
       seasons.fold<int>(0, (sum, s) => sum + s.episodes.length);
   if (countFromSeasons > 0) return countFromSeasons;
   return series.episodes ?? 0;
+}
+
+/// Computes the next unwatched episode for [progress].
+/// When [seasons] is provided, picks the first unwatched episode across the
+/// ordered season list (preferring episodes after the latest watched).
+/// Otherwise falls back to incrementing the highest watched `SxxEyy` code.
+({String episodeId, String label, String? seasonLabel})?
+    computeNextUnwatchedEpisode(
+  SeriesProgress progress, [
+  List<SeasonEpisodes>? seasons,
+]) {
+  if (progress.isCompleted) return null;
+
+  if (seasons != null && seasons.isNotEmpty) {
+    final flat = <EpisodeEntry>[
+      for (final s in seasons) ...s.episodes,
+    ];
+    if (flat.isNotEmpty) {
+      int lastWatchedIdx = -1;
+      for (var i = 0; i < flat.length; i++) {
+        if (progress.watchedEpisodeIds.contains(flat[i].episodeId)) {
+          lastWatchedIdx = i;
+        }
+      }
+      for (var i = lastWatchedIdx + 1; i < flat.length; i++) {
+        final ep = flat[i];
+        if (!progress.watchedEpisodeIds.contains(ep.episodeId)) {
+          return (
+            episodeId: ep.episodeId,
+            label: ep.episodeId,
+            seasonLabel: ep.seasonLabel,
+          );
+        }
+      }
+      for (final ep in flat) {
+        if (!progress.watchedEpisodeIds.contains(ep.episodeId)) {
+          return (
+            episodeId: ep.episodeId,
+            label: ep.episodeId,
+            seasonLabel: ep.seasonLabel,
+          );
+        }
+      }
+      return null;
+    }
+  }
+
+  // Fallback heuristic based on highest watched SxxEyy
+  int? bestSeason;
+  int? bestEpisode;
+  final pattern = RegExp(r'^S(\d+)E(\d+)', caseSensitive: false);
+  for (final id in progress.watchedEpisodeIds) {
+    final match = pattern.firstMatch(id.trim());
+    if (match == null) continue;
+    final s = int.tryParse(match.group(1)!);
+    final e = int.tryParse(match.group(2)!);
+    if (s == null || e == null) continue;
+    if (bestSeason == null ||
+        s > bestSeason ||
+        (s == bestSeason && e > bestEpisode!)) {
+      bestSeason = s;
+      bestEpisode = e;
+    }
+  }
+
+  if (bestSeason == null || bestEpisode == null) {
+    return (episodeId: 'S01E01', label: 'S01E01', seasonLabel: 'فصل 1');
+  }
+
+  final nextEp = bestEpisode + 1;
+  final code =
+      'S${bestSeason.toString().padLeft(2, '0')}E${nextEp.toString().padLeft(2, '0')}';
+  return (
+    episodeId: code,
+    label: code,
+    seasonLabel: 'فصل $bestSeason',
+  );
 }

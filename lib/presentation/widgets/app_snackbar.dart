@@ -7,6 +7,8 @@ class AppSnackBar {
     BuildContext context,
     String message, {
     Duration duration = const Duration(seconds: 3),
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     _show(
       context,
@@ -14,6 +16,8 @@ class AppSnackBar {
       icon: Icons.error_outline_rounded,
       accentColor: AppColors.danger,
       duration: duration,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 
@@ -21,6 +25,8 @@ class AppSnackBar {
     BuildContext context,
     String message, {
     Duration duration = const Duration(seconds: 3),
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     _show(
       context,
@@ -28,6 +34,8 @@ class AppSnackBar {
       icon: Icons.warning_amber_rounded,
       accentColor: AppColors.accent,
       duration: duration,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 
@@ -35,6 +43,8 @@ class AppSnackBar {
     BuildContext context,
     String message, {
     Duration duration = const Duration(seconds: 2),
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     _show(
       context,
@@ -42,6 +52,8 @@ class AppSnackBar {
       icon: Icons.check_circle_outline_rounded,
       accentColor: AppColors.watched,
       duration: duration,
+      actionLabel: actionLabel,
+      onAction: onAction,
     );
   }
 
@@ -51,6 +63,8 @@ class AppSnackBar {
     required IconData icon,
     required Color accentColor,
     required Duration duration,
+    String? actionLabel,
+    VoidCallback? onAction,
   }) {
     final messenger = ScaffoldMessenger.of(context);
     messenger.removeCurrentSnackBar();
@@ -94,11 +108,20 @@ class AppSnackBar {
         duration: duration,
         persist: false,
         dismissDirection: DismissDirection.down,
-        action: SnackBarAction(
-          label: 'بستن',
-          textColor: accentColor,
-          onPressed: () => messenger.hideCurrentSnackBar(),
-        ),
+        action: (actionLabel != null && onAction != null)
+            ? SnackBarAction(
+                label: actionLabel,
+                textColor: accentColor,
+                onPressed: () {
+                  messenger.hideCurrentSnackBar();
+                  onAction();
+                },
+              )
+            : SnackBarAction(
+                label: 'بستن',
+                textColor: accentColor,
+                onPressed: () => messenger.hideCurrentSnackBar(),
+              ),
       ),
     );
   }

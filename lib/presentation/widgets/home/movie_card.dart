@@ -5,49 +5,98 @@ import 'package:provider/provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/media/media.dart';
 import '../../../providers/user_activity_provider.dart';
+import '../app_snackbar.dart';
 
-class MovieCard extends StatelessWidget {
+class MovieCard extends StatefulWidget {
   final Media movie;
   final VoidCallback onTap;
   final double? width;
+  final bool showQuickWatchToggle;
 
   const MovieCard({
     super.key,
     required this.movie,
     required this.onTap,
     this.width,
+    this.showQuickWatchToggle = false,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final cardWidth = width ?? (screenWidth * 0.34).clamp(132.0, 168.0);
-    final activity = context.watch<UserActivityProvider>();
-    final isWatched =
-        movie.type != 'series' && activity.isMovieWatched(movie.url);
+  State<MovieCard> createState() => _MovieCardState();
+}
 
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: cardWidth,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Poster
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border, width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.35),
-                      blurRadius: 12,
-                      offset: const Offset(0, 6),
+class _MovieCardState extends State<MovieCard> {
+  bool _isHovered = false;
+
+  Future<void> _handleQuickWatchToggle(
+    BuildContext context,
+    UserActivityProvider activity,
+  ) async {
+    try {
+      final result = await activity.toggleMediaWatchedQuick(widget.movie);
+      if (!context.mounted) return;
+      if (result == true) {
+        AppSnackBar.showInfo(
+          context,
+          widget.movie.type == 'series'
+              ? 'همه قسمت‌های سریال به تماشا شده‌ها اضافه شد'
+              : 'به تماشا شده‌ها اضافه شد',
+        );
+      } else if (result == false) {
+        AppSnackBar.showInfo(context, 'از تماشا شده‌ها حذف شد');
+      } else {
+        AppSnackBar.showWarning(context, 'قسمتی برای این سریال یافت نشد');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        AppSnackBar.showError(context, 'خطا در به‌روزرسانی وضعیت تماشا');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final movie = widget.movie;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final cardWidth = widget.width ?? (screenWidth * 0.34).clamp(132.0, 168.0);
+    final activity = context.watch<UserActivityProvider>();
+    final isWatched = activity.isMediaWatched(movie);
+    final isToggling = activity.isTogglingWatch(movie.url);
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: SizedBox(
+          width: cardWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Poster
+              Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: _isHovered
+                          ? AppColors.accent.withValues(alpha: 0.45)
+                          : AppColors.border,
+                      width: _isHovered ? 1.4 : 1,
                     ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
+                    boxShadow: [
+                      BoxShadow(
+                        color: _isHovered
+                            ? AppColors.accent.withValues(alpha: 0.16)
+                            : Colors.black.withValues(alpha: 0.35),
+                        blurRadius: _isHovered ? 18 : 12,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  clipBehavior: Clip.antiAlias,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -93,14 +142,75 @@ class MovieCard extends StatelessWidget {
                       ),
                     ),
 
-                    // Top-left: watched badge or audio/subtitle indicators
+                    // Top-left: watched badge/quick toggle and series indicator
                     Positioned(
                       top: 8,
                       left: 8,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (isWatched)
+                          if (widget.showQuickWatchToggle)
+                            Tooltip(
+                              message: isWatched
+                                  ? 'حذف از تماشا شده‌ها'
+                                  : (movie.type == 'series'
+                                      ? 'علامت‌گذاری کل سریال'
+                                      : 'علامت‌گذاری به عنوان تماشا شده'),
+                              child: GestureDetector(
+                                key: ValueKey('quick_watch_toggle_${movie.url}'),
+                                behavior: HitTestBehavior.opaque,
+                                onTap: isToggling
+                                    ? null
+                                    : () => _handleQuickWatchToggle(
+                                          context,
+                                          activity,
+                                        ),
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  width: 28,
+                                  height: 28,
+                                  decoration: BoxDecoration(
+                                    color: isWatched
+                                        ? AppColors.watched
+                                        : AppColors.canvas
+                                            .withValues(alpha: 0.78),
+                                    shape: BoxShape.circle,
+                                    border: isWatched
+                                        ? null
+                                        : Border.all(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.35),
+                                          ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color:
+                                            Colors.black.withValues(alpha: 0.35),
+                                        blurRadius: 6,
+                                      ),
+                                    ],
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: isToggling
+                                      ? const SizedBox(
+                                          width: 14,
+                                          height: 14,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: AppColors.accent,
+                                          ),
+                                        )
+                                      : Icon(
+                                          Icons.check_rounded,
+                                          size: isWatched ? 16 : 15,
+                                          color: isWatched
+                                              ? AppColors.canvas
+                                              : Colors.white
+                                                  .withValues(alpha: 0.78),
+                                        ),
+                                ),
+                              ),
+                            )
+                          else if (isWatched)
                             Container(
                               padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(
@@ -121,7 +231,11 @@ class MovieCard extends StatelessWidget {
                             ),
                           if (movie.type == 'series')
                             Container(
-                              margin: EdgeInsets.only(top: isWatched ? 5 : 0),
+                              margin: EdgeInsets.only(
+                                top: (widget.showQuickWatchToggle || isWatched)
+                                    ? 5
+                                    : 0,
+                              ),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 7,
                                 vertical: 2,
@@ -270,6 +384,7 @@ class MovieCard extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
   }
 }

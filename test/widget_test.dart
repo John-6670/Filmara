@@ -1,14 +1,31 @@
 import 'package:filmara/core/services/activity_transfer_codec.dart';
+import 'package:filmara/core/services/app_settings_service.dart';
 import 'package:filmara/core/services/cache_service.dart';
+import 'package:filmara/core/services/download_manager_service.dart';
 import 'package:filmara/core/services/user_activity_service.dart';
+import 'package:filmara/data/models/download/download_task.dart';
+import 'package:filmara/data/models/home/home_data.dart';
+import 'package:filmara/data/models/media/cast.dart';
 import 'package:filmara/data/models/media/download_link.dart';
+import 'package:filmara/data/models/media/media.dart';
+import 'package:filmara/data/models/media/media_detail.dart';
+import 'package:filmara/data/models/media/movie_detail.dart';
+import 'package:filmara/data/models/media/person_detail.dart';
 import 'package:filmara/data/models/media/series_detail.dart';
 import 'package:filmara/data/models/user/user_activity.dart';
+import 'package:filmara/data/repositories/media_repository.dart';
 import 'package:filmara/presentation/screens/profile/profile_screen.dart';
 import 'package:filmara/presentation/screens/settings/settings_screen.dart';
+import 'package:filmara/presentation/widgets/details/detail_backdrop.dart';
+import 'package:filmara/presentation/widgets/details/download_bottom_sheet.dart';
 import 'package:filmara/presentation/widgets/details/download_link_tile.dart';
 import 'package:filmara/presentation/widgets/details/series_episodes_section.dart';
+import 'package:filmara/presentation/widgets/details/trailer_fullscreen_page.dart';
+import 'package:filmara/presentation/widgets/details/trailer_playback_controller.dart';
+import 'package:filmara/presentation/widgets/home/movie_card.dart';
 import 'package:filmara/presentation/widgets/navigation/main_shell.dart';
+import 'package:filmara/providers/app_settings_provider.dart';
+import 'package:filmara/providers/download_provider.dart';
 import 'package:filmara/providers/user_activity_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +65,16 @@ class _InMemoryUserActivityService extends UserActivityService {
       totalEpisodes: totalEpisodes,
       isWatched: isWatched,
     );
+  }
+
+  @override
+  Future<void> setEpisodesWatchedBatch(
+    List<WatchedItem> items, {
+    required bool isWatched,
+  }) async {
+    for (final item in items) {
+      _watched[item.storageKey] = item.copyWith(isWatched: isWatched);
+    }
   }
 
   @override
@@ -98,6 +125,13 @@ class _InMemoryUserActivityService extends UserActivityService {
 
   @override
   Future<void> clearWatchedHistory() async => _watched.clear();
+
+  @override
+  Future<void> removeWatchedMedia(String mediaUrl) async {
+    _watched.removeWhere(
+      (key, value) => key == mediaUrl || value.mediaUrl == mediaUrl,
+    );
+  }
 
   @override
   Future<void> addToWatchlist(WatchlistItem item) async =>
@@ -357,4 +391,875 @@ void main() {
     await tester.tap(searchFinder);
     expect(searchTapped, isTrue);
   });
+
+  testWidgets('SettingsScreen persists trailer toggle and external player',
+      (tester) async {
+    final activityProvider = UserActivityProvider(_InMemoryUserActivityService());
+    final settingsProvider = AppSettingsProvider(AppSettingsService());
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: activityProvider),
+          ChangeNotifierProvider.value(value: settingsProvider),
+        ],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(settingsProvider.autoStreamTrailer, isTrue);
+    await tester.tap(find.byKey(const ValueKey('settings_auto_stream_trailer')));
+    await tester.pumpAndSettle();
+    expect(settingsProvider.autoStreamTrailer, isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('settings_external_player')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('player_option_vlc')));
+    await tester.pumpAndSettle();
+    expect(settingsProvider.externalPlayer, ExternalPlayerOption.vlc);
+  });
+
+  testWidgets(
+      'DetailBackdrop shows manual trailer play button when auto-stream is off',
+      (tester) async {
+    final settingsProvider = AppSettingsProvider(AppSettingsService());
+    await settingsProvider.setAutoStreamTrailer(false);
+
+    final movie = MovieDetail(
+      title: 'Trailer Test',
+      url: 'https://www.f2mx.top/1/trailer-test/',
+      trailerUrl: 'https://cdn.example.com/trailer.mp4',
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: settingsProvider,
+        child: MaterialApp(
+          home: Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                DetailBackdrop(movie: movie, isLoading: false),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('trailer_manual_play_button')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('detail_share_button')), findsOneWidget);
+  });
+
+  testWidgets('DownloadBottomSheet restores preferred audio and quality',
+      (tester) async {
+    final activityProvider = UserActivityProvider(_InMemoryUserActivityService());
+    final settingsProvider = AppSettingsProvider(AppSettingsService());
+    await settingsProvider.setPreferredAudioType('دوبله');
+    await settingsProvider.setPreferredQuality('1080p');
+
+    final movie = MovieDetail(
+      title: 'Pref Test',
+      url: 'https://www.f2mx.top/2/pref-test/',
+      downloadLinks: const [
+        DownloadLink(
+          type: 'subtitle',
+          quality: '720p WEB-DL',
+          url: 'https://cdn.example.com/sub720.mp4',
+        ),
+        DownloadLink(
+          type: 'dubbed',
+          quality: '720p BluRay',
+          url: 'https://cdn.example.com/dub720.mp4',
+        ),
+        DownloadLink(
+          type: 'dubbed',
+          quality: '1080p BluRay',
+          url: 'https://cdn.example.com/dub1080.mp4',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: activityProvider),
+          ChangeNotifierProvider.value(value: settingsProvider),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: DownloadBottomSheet(detail: movie, isDownload: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1080p BluRay'), findsAtLeastNWidgets(2));
+  });
+
+  testWidgets('SettingsScreen displays V3 version label', (tester) async {
+    final activityProvider = UserActivityProvider(_InMemoryUserActivityService());
+    final settingsProvider = AppSettingsProvider(AppSettingsService());
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: activityProvider),
+          ChangeNotifierProvider.value(value: settingsProvider),
+        ],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final listView = find.byType(Scrollable).first;
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('settings_version_label')),
+      200,
+      scrollable: listView,
+    );
+    expect(find.textContaining('V3'), findsOneWidget);
+  });
+
+  testWidgets('DetailBackdrop places back button at top-right in RTL',
+      (tester) async {
+    final settingsProvider = AppSettingsProvider(AppSettingsService());
+    await settingsProvider.setAutoStreamTrailer(false);
+
+    final movie = MovieDetail(
+      title: 'RTL Back Test',
+      url: 'https://www.f2mx.top/3/rtl-test/',
+      trailerUrl: 'https://cdn.example.com/trailer.mp4',
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: settingsProvider,
+        child: MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: CustomScrollView(
+                slivers: [
+                  DetailBackdrop(movie: movie, isLoading: false),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final backRect = tester.getRect(find.byKey(const ValueKey('detail_back_button')));
+    final shareRect = tester.getRect(find.byKey(const ValueKey('detail_share_button')));
+    expect(backRect.left, greaterThan(shareRect.right));
+    expect(
+      find.byKey(const ValueKey('trailer_fullscreen_button')),
+      findsOneWidget,
+    );
+  });
+
+  test('TrailerPlaybackController clamps seeks and formats duration', () {
+    final controller = TrailerPlaybackController();
+    Duration? requested;
+    controller.onSeekRequested = (d) => requested = d;
+
+    controller.updateProgress(
+      const Duration(seconds: 10),
+      const Duration(seconds: 90),
+    );
+    expect(formatTrailerDuration(controller.position), '00:10');
+    expect(formatTrailerDuration(controller.duration), '01:30');
+
+    controller.seekTo(const Duration(seconds: 200));
+    expect(controller.position, const Duration(seconds: 90));
+    expect(requested, const Duration(seconds: 90));
+
+    controller.seekTo(const Duration(seconds: -5));
+    expect(controller.position, Duration.zero);
+    expect(requested, Duration.zero);
+    controller.dispose();
+  });
+
+  testWidgets('TrailerFullscreenPage renders seek slider and exit button',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: TrailerFullscreenPage(
+          url: 'https://cdn.example.com/trailer.mp4',
+          title: 'Demo Trailer',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('trailer_fullscreen_slider')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('trailer_exit_fullscreen_button')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+      'SeriesEpisodesSection season and series toggles sync all episodes without inverting',
+      (tester) async {
+    final activityProvider = UserActivityProvider(_InMemoryUserActivityService());
+    await activityProvider.loadAll();
+
+    final series = SeriesDetail(
+      postId: 99,
+      title: 'Sync Test',
+      url: 'https://www.f2mx.top/series/sync-test/',
+      seasons: 2,
+      episodes: 3,
+      downloadLinks: const [
+        DownloadLink(
+          type: 'subtitle',
+          quality: '720p',
+          url: 'https://example.com/s1e1.mkv',
+          season: 'فصل 1',
+          seasonIndex: 0,
+          episode: '1',
+        ),
+        DownloadLink(
+          type: 'subtitle',
+          quality: '720p',
+          url: 'https://example.com/s1e2.mkv',
+          season: 'فصل 1',
+          seasonIndex: 0,
+          episode: '2',
+        ),
+        DownloadLink(
+          type: 'subtitle',
+          quality: '720p',
+          url: 'https://example.com/s2e1.mkv',
+          season: 'فصل 2',
+          seasonIndex: 1,
+          episode: '1',
+        ),
+      ],
+    );
+
+    // Pre-mark S01E01 as watched
+    await activityProvider.markEpisodeWatched(
+      mediaUrl: series.url,
+      postId: series.postId,
+      mediaTitle: series.title,
+      episodeId: 'S01E01',
+      seasonLabel: 'فصل 1',
+      episodeLabel: 'فصل 1 • قسمت 1',
+      totalEpisodes: 3,
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: activityProvider,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: SeriesEpisodesSection(series: series),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Toggle season 1 -> S01E01 stays watched and S01E02 becomes watched (2/3)
+    await tester.tap(find.byKey(const ValueKey('toggle_season_watched_button')));
+    await tester.pumpAndSettle();
+    expect(activityProvider.isEpisodeWatched(series.url, 'S01E01'), isTrue);
+    expect(activityProvider.isEpisodeWatched(series.url, 'S01E02'), isTrue);
+    expect(activityProvider.isEpisodeWatched(series.url, 'S02E01'), isFalse);
+
+    // Toggle whole series -> all 3 episodes watched (100%)
+    await tester.tap(find.byKey(const ValueKey('toggle_series_watched_button')));
+    await tester.pumpAndSettle();
+    expect(activityProvider.isEpisodeWatched(series.url, 'S01E01'), isTrue);
+    expect(activityProvider.isEpisodeWatched(series.url, 'S01E02'), isTrue);
+    expect(activityProvider.isEpisodeWatched(series.url, 'S02E01'), isTrue);
+    expect(find.text('100%'), findsOneWidget);
+
+    // Toggle whole series again -> all 3 episodes unwatched (0%)
+    await tester.tap(find.byKey(const ValueKey('toggle_series_watched_button')));
+    await tester.pumpAndSettle();
+    expect(activityProvider.isEpisodeWatched(series.url, 'S01E01'), isFalse);
+    expect(activityProvider.isEpisodeWatched(series.url, 'S01E02'), isFalse);
+    expect(activityProvider.isEpisodeWatched(series.url, 'S02E01'), isFalse);
+    expect(find.text('0%'), findsOneWidget);
+  });
+
+  testWidgets('DownloadBottomSheet marks movie watched on action tap',
+      (tester) async {
+    final activityProvider = UserActivityProvider(_InMemoryUserActivityService());
+    final settingsProvider = AppSettingsProvider(AppSettingsService());
+
+    final movie = MovieDetail(
+      title: 'Watch On Action',
+      url: 'https://www.f2mx.top/77/watch-on-action/',
+      downloadLinks: const [
+        DownloadLink(
+          type: 'subtitle',
+          quality: '1080p BluRay',
+          url: 'https://example.com/movie.mp4',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: activityProvider),
+          ChangeNotifierProvider.value(value: settingsProvider),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: DownloadBottomSheet(detail: movie, isDownload: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(activityProvider.isMovieWatched(movie.url), isFalse);
+    await tester.tap(find.byKey(const ValueKey('download_link_action_button')));
+    await tester.pumpAndSettle();
+    expect(activityProvider.isMovieWatched(movie.url), isTrue);
+  });
+
+  testWidgets(
+      'MovieCard quick watch toggle marks movie watched/unwatched without firing card onTap',
+      (tester) async {
+    final activityProvider = UserActivityProvider(_InMemoryUserActivityService());
+    await activityProvider.loadAll();
+
+    var cardTapped = false;
+    final movie = Media(
+      postId: 101,
+      title: 'Quick Toggle Movie',
+      url: 'https://www.f2mx.top/101/quick-toggle-movie/',
+      type: 'movie',
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: activityProvider,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 160,
+                height: 260,
+                child: MovieCard(
+                  movie: movie,
+                  showQuickWatchToggle: true,
+                  onTap: () => cardTapped = true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final toggleFinder = find.byKey(ValueKey('quick_watch_toggle_${movie.url}'));
+    expect(toggleFinder, findsOneWidget);
+    expect(activityProvider.isMovieWatched(movie.url), isFalse);
+
+    await tester.tap(toggleFinder);
+    await tester.pumpAndSettle();
+    expect(activityProvider.isMovieWatched(movie.url), isTrue);
+    expect(cardTapped, isFalse);
+
+    await tester.tap(toggleFinder);
+    await tester.pumpAndSettle();
+    expect(activityProvider.isMovieWatched(movie.url), isFalse);
+    expect(cardTapped, isFalse);
+  });
+
+  testWidgets(
+      'MovieCard quick watch toggle marks all series episodes watched and unwatched',
+      (tester) async {
+    const seriesUrl = 'https://www.f2mx.top/series/quick-series/';
+    final fakeRepo = _FakeMediaRepository(
+      seriesDetail: SeriesDetail(
+        postId: 202,
+        title: 'Quick Series',
+        url: seriesUrl,
+        seasons: 1,
+        episodes: 2,
+        downloadLinks: const [
+          DownloadLink(
+            type: 'subtitle',
+            quality: '720p',
+            url: 'https://example.com/s1e1.mkv',
+            season: 'فصل 1',
+            seasonIndex: 0,
+            episode: '1',
+          ),
+          DownloadLink(
+            type: 'subtitle',
+            quality: '720p',
+            url: 'https://example.com/s1e2.mkv',
+            season: 'فصل 1',
+            seasonIndex: 0,
+            episode: '2',
+          ),
+        ],
+      ),
+    );
+
+    final activityProvider = UserActivityProvider(
+      _InMemoryUserActivityService(),
+      mediaRepository: fakeRepo,
+    );
+    await activityProvider.loadAll();
+
+    var cardTapped = false;
+    final series = Media(
+      postId: 202,
+      title: 'Quick Series',
+      url: seriesUrl,
+      type: 'series',
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: activityProvider,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 160,
+                height: 260,
+                child: MovieCard(
+                  movie: series,
+                  showQuickWatchToggle: true,
+                  onTap: () => cardTapped = true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final toggleFinder =
+        find.byKey(const ValueKey('quick_watch_toggle_$seriesUrl'));
+    expect(toggleFinder, findsOneWidget);
+    expect(activityProvider.isSeriesCompleted(seriesUrl), isFalse);
+
+    await tester.tap(toggleFinder);
+    await tester.pumpAndSettle();
+    expect(activityProvider.isSeriesCompleted(seriesUrl), isTrue);
+    expect(activityProvider.isEpisodeWatched(seriesUrl, 'S01E01'), isTrue);
+    expect(activityProvider.isEpisodeWatched(seriesUrl, 'S01E02'), isTrue);
+    expect(cardTapped, isFalse);
+
+    await tester.tap(toggleFinder);
+    await tester.pumpAndSettle();
+    expect(activityProvider.isSeriesCompleted(seriesUrl), isFalse);
+    expect(activityProvider.watchedEpisodeCountFor(seriesUrl), 0);
+    expect(cardTapped, isFalse);
+  });
+
+  testWidgets('MovieCard hides quick watch toggle by default', (tester) async {
+    final activityProvider = UserActivityProvider(_InMemoryUserActivityService());
+    await activityProvider.loadAll();
+
+    final movie = Media(
+      postId: 303,
+      title: 'Default Card',
+      url: 'https://www.f2mx.top/303/default-card/',
+      type: 'movie',
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: activityProvider,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 160,
+                height: 260,
+                child: MovieCard(
+                  movie: movie,
+                  onTap: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(ValueKey('quick_watch_toggle_${movie.url}')),
+      findsNothing,
+    );
+  });
+
+  testWidgets(
+      'ProfileScreen deletes watched movie, watched series, watchlist, and favorites items after confirmation',
+      (tester) async {
+    const movieUrl = 'https://www.f2mx.top/4492/el-camino/';
+    const seriesUrl = 'https://www.f2mx.top/series/breaking-bad/';
+    const watchlistUrl = 'https://www.f2mx.top/100/dune/';
+    const favoriteUrl = 'https://www.f2mx.top/200/interstellar/';
+
+    final activityProvider = UserActivityProvider(_InMemoryUserActivityService());
+    await activityProvider.markMovieWatched(
+      mediaUrl: movieUrl,
+      postId: 4492,
+      mediaTitle: 'El Camino',
+    );
+    await activityProvider.markEpisodeWatched(
+      mediaUrl: seriesUrl,
+      postId: 637,
+      mediaTitle: 'Breaking Bad',
+      episodeId: 'S01E01',
+      seasonLabel: 'فصل 1',
+      episodeLabel: 'فصل 1 • قسمت 1',
+      totalEpisodes: 4,
+    );
+    await activityProvider.addToWatchlist(
+      WatchlistItem(
+        mediaUrl: watchlistUrl,
+        postId: 100,
+        mediaTitle: 'Dune',
+        mediaType: 'movie',
+        addedAt: DateTime.now(),
+      ),
+    );
+    await activityProvider.addToFavorites(
+      WatchlistItem(
+        mediaUrl: favoriteUrl,
+        postId: 200,
+        mediaTitle: 'Interstellar',
+        mediaType: 'movie',
+        addedAt: DateTime.now(),
+        isFavorite: true,
+      ),
+    );
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: activityProvider,
+        child: const MaterialApp(home: ProfileScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Delete watched series
+    await tester.tap(find.byKey(const ValueKey('delete_watched_series_$seriesUrl')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف'));
+    await tester.pumpAndSettle();
+    expect(activityProvider.seriesProgressList, isEmpty);
+
+    // Delete watched movie
+    await tester.tap(find.byKey(const ValueKey('delete_watched_movie_$movieUrl')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف'));
+    await tester.pumpAndSettle();
+    expect(activityProvider.watchedMovies, isEmpty);
+
+    // Delete watchlist item
+    await tester.tap(find.text('لیست تماشا'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('delete_watchlist_$watchlistUrl')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف'));
+    await tester.pumpAndSettle();
+    expect(activityProvider.watchlist, isEmpty);
+
+    // Delete favorite item
+    await tester.tap(find.text('مورد علاقه‌ها'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('delete_favorites_$favoriteUrl')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف'));
+    await tester.pumpAndSettle();
+    expect(activityProvider.favorites, isEmpty);
+  });
+
+  testWidgets(
+      'DownloadBottomSheet shows in-sheet banner and live progress on tap',
+      (tester) async {
+    final activityProvider =
+        UserActivityProvider(_InMemoryUserActivityService());
+    final settingsProvider = AppSettingsProvider(AppSettingsService());
+    final downloadService = _FakeDownloadManagerService();
+    final downloadProvider = DownloadProvider(downloadService);
+
+    final movie = MovieDetail(
+      title: 'Feedback Movie',
+      url: 'https://www.f2mx.top/99/feedback-movie/',
+      downloadLinks: const [
+        DownloadLink(
+          type: 'subtitle',
+          quality: '1080p BluRay',
+          url: 'https://example.com/feedback.mp4',
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: activityProvider),
+          ChangeNotifierProvider.value(value: settingsProvider),
+          ChangeNotifierProvider.value(value: downloadProvider),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: DownloadBottomSheet(detail: movie, isDownload: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey('sheet_download_banner')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('download_link_action_button')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(find.byKey(const ValueKey('sheet_download_banner')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('sheet_open_downloads_button')),
+      findsOneWidget,
+    );
+    expect(find.text('مشاهده دانلودها'), findsOneWidget);
+    expect(find.textContaining('در حال دانلود 42%'), findsOneWidget);
+
+    // Advance past the 4s feedback timer so no timer stays pending.
+    await tester.pump(const Duration(seconds: 5));
+    downloadProvider.dispose();
+  });
+
+  testWidgets('DownloadLinkTile renders downloading progress and completed icon',
+      (tester) async {
+    const link = DownloadLink(
+      type: 'subtitle',
+      quality: '1080p',
+      url: 'https://example.com/state.mp4',
+    );
+    final activeTask = DownloadTask(
+      id: 't1',
+      mediaUrl: 'https://www.f2mx.top/1/state/',
+      title: 'State Movie',
+      quality: '1080p',
+      url: link.url,
+      savePath: '/tmp/state.mp4',
+      status: DownloadStatus.downloading,
+      progress: 0.65,
+      createdAt: DateTime(2026, 4, 1),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DownloadLinkTile(
+            link: link,
+            icon: Icons.download_rounded,
+            downloadTask: activeTask,
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('در حال دانلود 65%'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DownloadLinkTile(
+            link: link,
+            icon: Icons.download_rounded,
+            downloadTask: activeTask.copyWith(
+              status: DownloadStatus.completed,
+              progress: 1.0,
+            ),
+            onTap: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.textContaining('دانلود شده'), findsOneWidget);
+    expect(find.byIcon(Icons.download_done_rounded), findsOneWidget);
+  });
+
+  testWidgets('ProfileScreen shows active downloads badge', (tester) async {
+    final activityProvider =
+        UserActivityProvider(_InMemoryUserActivityService());
+    final downloadService = _FakeDownloadManagerService();
+    final downloadProvider = DownloadProvider(downloadService);
+    downloadService.seed(DownloadTask(
+      id: 'badge-1',
+      mediaUrl: 'https://www.f2mx.top/1/badge/',
+      title: 'Badge Movie',
+      quality: '1080p',
+      url: 'https://example.com/badge.mp4',
+      savePath: '/tmp/badge.mp4',
+      status: DownloadStatus.downloading,
+      progress: 0.3,
+      createdAt: DateTime(2026, 4, 1),
+    ));
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: activityProvider),
+          ChangeNotifierProvider.value(value: downloadProvider),
+        ],
+        child: const MaterialApp(home: ProfileScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final badgeFinder = find.descendant(
+      of: find.byKey(const ValueKey('profile_downloads_button')),
+      matching: find.byType(Badge),
+    );
+    expect(badgeFinder, findsOneWidget);
+    final badge = tester.widget<Badge>(badgeFinder);
+    expect(badge.isLabelVisible, isTrue);
+    downloadProvider.dispose();
+  });
+}
+
+class _FakeMediaRepository implements MediaRepository {
+  final SeriesDetail seriesDetail;
+
+  _FakeMediaRepository({required this.seriesDetail});
+
+  @override
+  Future<MediaDetail> getMediaDetail(
+    String url, {
+    int? postId,
+    String? type,
+    Media? seedMedia,
+  }) async =>
+      seriesDetail;
+
+  @override
+  Future<List<Media>> browseMedia({
+    String? type,
+    String? sort,
+    bool? dubbed,
+    String? genre,
+    String? minYear,
+    String? maxYear,
+    int limit = 60,
+  }) async =>
+      const [];
+
+  @override
+  Future<void> clearCache() async {}
+
+  @override
+  Future<HomeData> getHome() => throw UnimplementedError();
+
+  @override
+  Future<HomeData> getHomeNew() => throw UnimplementedError();
+
+  @override
+  Future<PersonDetail> getPersonDetail(String url) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<Media>> getRecommendedForUser(
+    List<WatchedItem> watched,
+    List<WatchlistItem> favorites, {
+    int limit = 15,
+  }) async =>
+      const [];
+
+  @override
+  Future<List<Media>> getSimilarMedia(
+    MediaDetail detail, {
+    int limit = 10,
+  }) async =>
+      const [];
+
+  @override
+  Future<({List<Media> media, List<Cast> people})> searchAll(
+    String query, {
+    String? type,
+    String? sort,
+    String? genre,
+    String? country,
+    bool? dubbed,
+    String? minYear,
+    String? maxYear,
+  }) async =>
+      (media: const <Media>[], people: const <Cast>[]);
+
+  @override
+  Future<List<Media>> searchMedia(String query) async => const [];
+}
+
+class _FakeDownloadManagerService extends DownloadManagerService {
+  final Map<String, DownloadTask> _tasks = {};
+
+  @override
+  List<DownloadTask> loadTasks() {
+    final list = _tasks.values.toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
+
+  @override
+  Future<DownloadTask> enqueue({
+    required String mediaUrl,
+    required String title,
+    String? episodeLabel,
+    required String quality,
+    required String url,
+  }) async {
+    final existing = loadTasks()
+        .where(
+          (t) =>
+              t.url == url &&
+              (t.status == DownloadStatus.queued ||
+                  t.status == DownloadStatus.downloading),
+        )
+        .firstOrNull;
+    if (existing != null) return existing;
+
+    final task = DownloadTask(
+      id: 'dl-${_tasks.length + 1}',
+      mediaUrl: mediaUrl,
+      title: title,
+      episodeLabel: episodeLabel,
+      quality: quality,
+      url: url,
+      savePath: '/tmp/file.mp4',
+      status: DownloadStatus.downloading,
+      progress: 0.42,
+      createdAt: DateTime.now(),
+    );
+    _tasks[task.id] = task;
+    onTaskUpdated?.call(task);
+    return task;
+  }
+
+  void seed(DownloadTask task) {
+    _tasks[task.id] = task;
+    onTaskUpdated?.call(task);
+  }
 }

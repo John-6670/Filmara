@@ -1,7 +1,7 @@
 name: filmara
 description: "A new Flutter project."
 publish_to: 'none'
-version: 1.2.0+3
+version: 3.0.0+4
 
 environment:
   sdk: ^3.11.3
@@ -26,6 +26,9 @@ dependencies:
   qr_flutter: ^4.1.0
   mobile_scanner: ^6.0.2
   archive: ^4.0.0
+  path_provider: ^2.1.6
+  web: ^1.1.1
+  video_player: ^2.9.2
 
 
 dev_dependencies:
@@ -46,19 +49,28 @@ flutter:
 flutter_launcher_icons:
   android: true
   image_path: "assets/icon/icon.jpg"
+  adaptive_icon_background: "#0B0F12"
+  adaptive_icon_foreground: "assets/icon/icon.png"
+  min_sdk_android: 24
 
   windows:
     generate: true
     image_path: "assets/icon/icon.png"
     icon_size: 256
 
+  web:
+    generate: true
+    image_path: "assets/icon/icon.png"
+    background_color: "#0B0F12"
+    theme_color: "#E5A93C"
+
 
 flutter_native_splash:
-  color: "#051F20"
+  color: "#0B0F12"
   image: assets/icon/icon.jpg
 
   android: true
 
   android_12:
-    color: "#051F20"
+    color: "#0B0F12"
     image: assets/icon/icon.jpg
