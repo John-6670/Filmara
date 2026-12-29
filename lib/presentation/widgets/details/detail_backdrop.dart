@@ -18,12 +18,14 @@ class DetailBackdrop extends StatefulWidget {
   final MediaDetail movie;
   final bool isLoading;
   final bool isCollapsed;
+  final double? expandedHeight;
 
   const DetailBackdrop({
     super.key,
     required this.movie,
     this.isLoading = false,
     this.isCollapsed = false,
+    this.expandedHeight,
   });
 
   @override
@@ -168,7 +170,7 @@ class _DetailBackdropState extends State<DetailBackdrop>
 
     if (widget.isLoading) {
       return SliverAppBar(
-        expandedHeight: 280,
+        expandedHeight: widget.expandedHeight ?? 280,
         pinned: true,
         backgroundColor: AppColors.canvas,
         automaticallyImplyLeading: false,
@@ -191,7 +193,7 @@ class _DetailBackdropState extends State<DetailBackdrop>
     final hasTrailer = trailerUrl != null && trailerUrl.isNotEmpty;
 
     return SliverAppBar(
-      expandedHeight: 290,
+      expandedHeight: widget.expandedHeight ?? 290,
       pinned: true,
       backgroundColor: AppColors.canvas,
       surfaceTintColor: Colors.transparent,

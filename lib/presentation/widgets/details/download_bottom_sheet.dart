@@ -24,12 +24,14 @@ class DownloadBottomSheet extends StatefulWidget {
   final MediaDetail detail;
   final bool? isDownload;
   final String? initialSeason;
+  final bool isDialog;
 
   const DownloadBottomSheet({
     super.key,
     required this.detail,
     this.isDownload,
     this.initialSeason,
+    this.isDialog = false,
   });
 
   @override
@@ -274,31 +276,39 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(
-            top: BorderSide(color: AppColors.border),
-          ),
+          borderRadius: widget.isDialog
+              ? BorderRadius.circular(24)
+              : const BorderRadius.vertical(top: Radius.circular(24)),
+          border: widget.isDialog
+              ? Border.all(color: AppColors.border)
+              : const Border(
+                  top: BorderSide(color: AppColors.border),
+                ),
         ),
         child: SafeArea(
           child: SizedBox(
-            height: MediaQuery.of(context).size.height * 0.86,
+            height: widget.isDialog
+                ? MediaQuery.of(context).size.height * 0.82
+                : MediaQuery.of(context).size.height * 0.86,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 12),
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(10),
+                if (!widget.isDialog) ...[
+                  const SizedBox(height: 12),
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
+                ],
+                SizedBox(height: widget.isDialog ? 16 : 12),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(

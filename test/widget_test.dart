@@ -14,7 +14,9 @@ import 'package:filmara/data/models/media/person_detail.dart';
 import 'package:filmara/data/models/media/series_detail.dart';
 import 'package:filmara/data/models/user/user_activity.dart';
 import 'package:filmara/data/repositories/media_repository.dart';
+import 'package:filmara/presentation/screens/details/movie_detail_screen.dart';
 import 'package:filmara/presentation/screens/profile/profile_screen.dart';
+import 'package:filmara/presentation/screens/search/search_screen.dart';
 import 'package:filmara/presentation/screens/settings/settings_screen.dart';
 import 'package:filmara/presentation/widgets/details/detail_backdrop.dart';
 import 'package:filmara/presentation/widgets/details/download_bottom_sheet.dart';
@@ -24,11 +26,17 @@ import 'package:filmara/presentation/widgets/details/trailer_fullscreen_page.dar
 import 'package:filmara/presentation/widgets/details/trailer_playback_controller.dart';
 import 'package:filmara/presentation/widgets/home/movie_card.dart';
 import 'package:filmara/presentation/widgets/navigation/main_shell.dart';
+import 'package:filmara/presenters/detail_presenter.dart';
+import 'package:filmara/presenters/search_presenter.dart';
 import 'package:filmara/providers/app_settings_provider.dart';
+import 'package:filmara/providers/detail_provider.dart';
 import 'package:filmara/providers/download_provider.dart';
+import 'package:filmara/providers/search_provider.dart';
 import 'package:filmara/providers/user_activity_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 class _InMemoryUserActivityService extends UserActivityService {
@@ -1139,6 +1147,204 @@ void main() {
     final badge = tester.widget<Badge>(badgeFinder);
     expect(badge.isLabelVisible, isTrue);
     downloadProvider.dispose();
+  });
+
+  testWidgets(
+      'MainShell shows app icon on Windows wide screen and fallback icon on non-Windows',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    GoRouter buildRouter() => GoRouter(
+          initialLocation: '/',
+          routes: [
+            StatefulShellRoute.indexedStack(
+              builder: (context, state, shell) =>
+                  MainShell(navigationShell: shell),
+              branches: [
+                StatefulShellBranch(
+                  routes: [
+                    GoRoute(
+                      path: '/',
+                      builder: (_, _) => const SizedBox.expand(),
+                    ),
+                  ],
+                ),
+                StatefulShellBranch(
+                  routes: [
+                    GoRoute(
+                      path: '/profile',
+                      builder: (_, _) => const SizedBox.expand(),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        );
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    await tester.pumpWidget(MaterialApp.router(routerConfig: buildRouter()));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('windows_nav_rail_brand_icon')),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.movie_filter_rounded), findsNothing);
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await tester.pumpWidget(MaterialApp.router(routerConfig: buildRouter()));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey('windows_nav_rail_brand_icon')),
+      findsNothing,
+    );
+    expect(find.byIcon(Icons.movie_filter_rounded), findsOneWidget);
+
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets(
+      'Profile, Settings, Search, and Detail screens render cleanly on desktop viewport',
+      (tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final activityProvider =
+        UserActivityProvider(_InMemoryUserActivityService());
+    await activityProvider.markMovieWatched(
+      mediaUrl: 'https://www.f2mx.top/4492/el-camino/',
+      postId: 4492,
+      mediaTitle: 'El Camino',
+    );
+    await activityProvider.markEpisodeWatched(
+      mediaUrl: 'https://www.f2mx.top/series/breaking-bad/',
+      postId: 637,
+      mediaTitle: 'Breaking Bad',
+      episodeId: 'S01E01',
+      seasonLabel: 'فصل 1',
+      episodeLabel: 'فصل 1 • قسمت 1',
+      totalEpisodes: 4,
+    );
+    final settingsProvider = AppSettingsProvider(AppSettingsService());
+    final fakeSeries = SeriesDetail(
+      postId: 637,
+      title: 'Breaking Bad',
+      titleFa: 'بریکینگ بد',
+      url: 'https://www.f2mx.top/series/breaking-bad/',
+      year: '2008',
+      rating: '9.5',
+      genres: const ['درام', 'جنایی'],
+      synopsis: 'یک معلم شیمی وارد دنیای جدیدی می‌شود.',
+      seasons: 1,
+      episodes: 2,
+      downloadLinks: const [
+        DownloadLink(
+          type: 'subtitle',
+          quality: '1080p',
+          url: 'https://example.com/bb-s1e1.mkv',
+          season: 'فصل 1',
+          seasonIndex: 0,
+          episode: '1',
+        ),
+        DownloadLink(
+          type: 'subtitle',
+          quality: '1080p',
+          url: 'https://example.com/bb-s1e2.mkv',
+          season: 'فصل 1',
+          seasonIndex: 0,
+          episode: '2',
+        ),
+      ],
+    );
+    final fakeRepo = _FakeMediaRepository(seriesDetail: fakeSeries);
+    final searchProvider = SearchProvider(SearchPresenter(fakeRepo));
+    final detailProvider = DetailProvider(DetailPresenter(fakeRepo));
+
+    // ProfileScreen desktop
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: activityProvider),
+          ChangeNotifierProvider.value(value: settingsProvider),
+        ],
+        child: const MaterialApp(home: ProfileScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('مشاهده آمار'), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile_downloads_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile_settings_button')), findsOneWidget);
+
+    // SettingsScreen desktop (2-column)
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: activityProvider),
+          ChangeNotifierProvider.value(value: settingsProvider),
+        ],
+        child: const MaterialApp(home: SettingsScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings_auto_stream_trailer')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_export_qr')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_erase_all')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_version_label')), findsOneWidget);
+
+    // SearchScreen desktop (sidebar + results pane)
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: searchProvider),
+          ChangeNotifierProvider.value(value: settingsProvider),
+        ],
+        child: const MaterialApp(home: SearchScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('فیلترها'), findsOneWidget);
+    expect(find.byKey(const ValueKey('search_filter_all')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search_filter_genre')), findsOneWidget);
+    expect(find.byKey(const ValueKey('search_filter_sort')), findsOneWidget);
+
+    // MovieDetailScreen desktop (hero row + 2-column series content)
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: activityProvider),
+          ChangeNotifierProvider.value(value: settingsProvider),
+          ChangeNotifierProvider.value(value: detailProvider),
+        ],
+        child: const MaterialApp(
+          home: MovieDetailScreen(
+            movieUrl: 'https://www.f2mx.top/series/breaking-bad/',
+            title: 'Breaking Bad',
+            postId: 637,
+            type: 'series',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Breaking Bad'), findsOneWidget);
+    expect(find.text('پخش'), findsOneWidget);
+    expect(find.text('دانلود'), findsOneWidget);
+    expect(find.text('پیشرفت تماشای سریال'), findsOneWidget);
+
+    searchProvider.dispose();
+    detailProvider.dispose();
   });
 }
 

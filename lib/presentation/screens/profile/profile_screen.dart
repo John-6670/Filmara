@@ -9,6 +9,7 @@ import '../../../../data/models/user/user_activity.dart';
 import '../../../../providers/download_provider.dart';
 import '../../../../providers/user_activity_provider.dart';
 import '../../widgets/app_snackbar.dart';
+import '../../widgets/navigation/main_shell.dart';
 import '../../widgets/profile/watch_insights_sheet.dart';
 
 enum _WatchedFilter { all, series, movies }
@@ -35,6 +36,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop =
+        MediaQuery.of(context).size.width >= MainShell.desktopBreakpoint;
     final activeDownloads =
         Provider.of<DownloadProvider?>(context)?.activeCount ?? 0;
 
@@ -54,12 +57,220 @@ class _ProfileScreenState extends State<ProfileScreen> {
             final moviesCount = provider.watchedMovies.length;
             final episodesCount = provider.totalWatchedEpisodesCount;
 
-            return SafeArea(
-              bottom: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+            void openInsights() {
+              final cache = Provider.of<CacheService?>(
+                    context,
+                    listen: false,
+                  ) ??
+                  CacheService();
+              final sheet = WatchInsightsSheet(
+                watchedHistory: provider.watchedHistory,
+                seriesProgressList: provider.seriesProgressList,
+                cacheService: cache,
+              );
+              if (isDesktop) {
+                showDialog(
+                  context: context,
+                  builder: (_) => Dialog(
+                    backgroundColor: Colors.transparent,
+                    insetPadding: const EdgeInsets.all(24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 540),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(24),
+                        child: sheet,
+                      ),
+                    ),
+                  ),
+                );
+              } else {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (_) => sheet,
+                );
+              }
+            }
+
+            final actionButtons = Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Material(
+                  key: const ValueKey('profile_downloads_button'),
+                  color: AppColors.surface,
+                  shape: const CircleBorder(
+                    side: BorderSide(color: AppColors.border),
+                  ),
+                  child: IconButton(
+                    icon: Badge.count(
+                      count: activeDownloads,
+                      isLabelVisible: activeDownloads > 0,
+                      backgroundColor: AppColors.accent,
+                      textColor: AppColors.canvas,
+                      child: const Icon(
+                        Icons.download_rounded,
+                        color: AppColors.inkPrimary,
+                        size: 21,
+                      ),
+                    ),
+                    tooltip: 'دانلودها',
+                    onPressed: () => context.push('/downloads'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Material(
+                  key: const ValueKey('profile_settings_button'),
+                  color: AppColors.surface,
+                  shape: const CircleBorder(
+                    side: BorderSide(color: AppColors.border),
+                  ),
+                  child: IconButton(
+                    icon: const Icon(
+                      Icons.settings_rounded,
+                      color: AppColors.inkPrimary,
+                      size: 21,
+                    ),
+                    tooltip: 'تنظیمات',
+                    onPressed: () => context.push('/settings'),
+                  ),
+                ),
+              ],
+            );
+
+            final segmentedTabs = Container(
+              height: isDesktop ? 44 : 46,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Row(
                 children: [
-                  // Editorial header + stat cards
+                  _SegmentTab(
+                    label: 'تماشا شده‌ها',
+                    selected: _selectedTab == 0,
+                    onTap: () => setState(() => _selectedTab = 0),
+                  ),
+                  _SegmentTab(
+                    label: 'لیست تماشا',
+                    selected: _selectedTab == 1,
+                    onTap: () => setState(() => _selectedTab = 1),
+                  ),
+                  _SegmentTab(
+                    label: 'مورد علاقه‌ها',
+                    selected: _selectedTab == 2,
+                    onTap: () => setState(() => _selectedTab = 2),
+                  ),
+                ],
+              ),
+            );
+
+            final content = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isDesktop)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(32, 20, 32, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Text(
+                              'پروفایل من',
+                              style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.inkPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: const BoxDecoration(
+                                color: AppColors.accent,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const Spacer(),
+                            SizedBox(width: 390, child: segmentedTabs),
+                            const Spacer(),
+                            actionButtons,
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        InkWell(
+                          key: const ValueKey('profile_insights_trigger'),
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: openInsights,
+                          child: Row(
+                            children: [
+                              _StatCard(
+                                label: 'فیلم دیده‌شده',
+                                value: '$moviesCount',
+                                icon: Icons.movie_outlined,
+                                accent: AppColors.accent,
+                                compactHorizontal: true,
+                              ),
+                              const SizedBox(width: 12),
+                              _StatCard(
+                                label: 'سریال',
+                                value: '$seriesCount',
+                                icon: Icons.tv_rounded,
+                                accent: AppColors.inkPrimary,
+                                compactHorizontal: true,
+                              ),
+                              const SizedBox(width: 12),
+                              _StatCard(
+                                label: 'قسمت دیده‌شده',
+                                value: '$episodesCount',
+                                icon: Icons.playlist_add_check_rounded,
+                                accent: AppColors.watched,
+                                compactHorizontal: true,
+                              ),
+                              const SizedBox(width: 12),
+                              Container(
+                                height: 70,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                decoration: BoxDecoration(
+                                  color: AppColors.accentSoft,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color:
+                                        AppColors.accent.withValues(alpha: 0.4),
+                                  ),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.insights_rounded,
+                                      color: AppColors.accent,
+                                      size: 20,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Text(
+                                      'مشاهده آمار',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.accent,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
                     child: Column(
@@ -85,68 +296,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             ),
                             const Spacer(),
-                            Material(
-                              key: const ValueKey('profile_downloads_button'),
-                              color: AppColors.surface,
-                              shape: const CircleBorder(
-                                side: BorderSide(color: AppColors.border),
-                              ),
-                              child: IconButton(
-                                icon: Badge.count(
-                                  count: activeDownloads,
-                                  isLabelVisible: activeDownloads > 0,
-                                  backgroundColor: AppColors.accent,
-                                  textColor: AppColors.canvas,
-                                  child: const Icon(
-                                    Icons.download_rounded,
-                                    color: AppColors.inkPrimary,
-                                    size: 21,
-                                  ),
-                                ),
-                                tooltip: 'دانلودها',
-                                onPressed: () => context.push('/downloads'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Material(
-                              key: const ValueKey('profile_settings_button'),
-                              color: AppColors.surface,
-                              shape: const CircleBorder(
-                                side: BorderSide(color: AppColors.border),
-                              ),
-                              child: IconButton(
-                                icon: const Icon(
-                                  Icons.settings_rounded,
-                                  color: AppColors.inkPrimary,
-                                  size: 21,
-                                ),
-                                tooltip: 'تنظیمات',
-                                onPressed: () => context.push('/settings'),
-                              ),
-                            ),
+                            actionButtons,
                           ],
                         ),
                         const SizedBox(height: 16),
                         InkWell(
                           key: const ValueKey('profile_insights_trigger'),
                           borderRadius: BorderRadius.circular(16),
-                          onTap: () {
-                            final cache = Provider.of<CacheService?>(
-                                  context,
-                                  listen: false,
-                                ) ??
-                                CacheService();
-                            showModalBottomSheet(
-                              context: context,
-                              isScrollControlled: true,
-                              backgroundColor: Colors.transparent,
-                              builder: (_) => WatchInsightsSheet(
-                                watchedHistory: provider.watchedHistory,
-                                seriesProgressList: provider.seriesProgressList,
-                                cacheService: cache,
-                              ),
-                            );
-                          },
+                          onTap: openInsights,
                           child: Row(
                             children: [
                               _StatCard(
@@ -173,73 +330,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ),
                         ),
                         const SizedBox(height: 18),
-
-                        // Segmented Pill Tab Switcher
-                        Container(
-                          height: 46,
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Row(
-                            children: [
-                              _SegmentTab(
-                                label: 'تماشا شده‌ها',
-                                selected: _selectedTab == 0,
-                                onTap: () => setState(() => _selectedTab = 0),
-                              ),
-                              _SegmentTab(
-                                label: 'لیست تماشا',
-                                selected: _selectedTab == 1,
-                                onTap: () => setState(() => _selectedTab = 1),
-                              ),
-                              _SegmentTab(
-                                label: 'مورد علاقه‌ها',
-                                selected: _selectedTab == 2,
-                                onTap: () => setState(() => _selectedTab = 2),
-                              ),
-                            ],
-                          ),
-                        ),
+                        segmentedTabs,
                       ],
                     ),
                   ),
 
-                  const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-                  // Tab content
-                  Expanded(
-                    child: IndexedStack(
-                      index: _selectedTab,
-                      children: [
-                        _buildWatchedTab(context, provider),
-                        _buildGridTab(
-                          context,
-                          items: provider.watchlist,
-                          emptyMessage: 'لیست تماشای شما خالی است',
-                          emptyIcon: Icons.bookmark_border_rounded,
-                          listName: 'لیست تماشا',
-                          keyPrefix: 'watchlist',
-                          onRemove: (item) =>
-                              provider.removeFromWatchlist(item.mediaUrl),
-                        ),
-                        _buildGridTab(
-                          context,
-                          items: provider.favorites,
-                          emptyMessage: 'هیچ موردی به علاقه‌مندی‌ها اضافه نشده',
-                          emptyIcon: Icons.favorite_border_rounded,
-                          listName: 'علاقه‌مندی‌ها',
-                          keyPrefix: 'favorites',
-                          onRemove: (item) =>
-                              provider.removeFromFavorites(item.mediaUrl),
-                        ),
-                      ],
-                    ),
+                // Tab content
+                Expanded(
+                  child: IndexedStack(
+                    index: _selectedTab,
+                    children: [
+                      _buildWatchedTab(context, provider, isDesktop: isDesktop),
+                      _buildGridTab(
+                        context,
+                        items: provider.watchlist,
+                        emptyMessage: 'لیست تماشای شما خالی است',
+                        emptyIcon: Icons.bookmark_border_rounded,
+                        listName: 'لیست تماشا',
+                        keyPrefix: 'watchlist',
+                        isDesktop: isDesktop,
+                        onRemove: (item) =>
+                            provider.removeFromWatchlist(item.mediaUrl),
+                      ),
+                      _buildGridTab(
+                        context,
+                        items: provider.favorites,
+                        emptyMessage: 'هیچ موردی به علاقه‌مندی‌ها اضافه نشده',
+                        emptyIcon: Icons.favorite_border_rounded,
+                        listName: 'علاقه‌مندی‌ها',
+                        keyPrefix: 'favorites',
+                        isDesktop: isDesktop,
+                        onRemove: (item) =>
+                            provider.removeFromFavorites(item.mediaUrl),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
+            );
+
+            return SafeArea(
+              bottom: false,
+              child: isDesktop
+                  ? Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1280),
+                        child: content,
+                      ),
+                    )
+                  : content,
             );
           },
         ),
@@ -247,7 +388,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildWatchedTab(BuildContext context, UserActivityProvider provider) {
+  Widget _buildWatchedTab(
+    BuildContext context,
+    UserActivityProvider provider, {
+    required bool isDesktop,
+  }) {
     final seriesList = provider.seriesProgressList;
     final moviesList = provider.watchedMovies;
 
@@ -273,110 +418,174 @@ class _ProfileScreenState extends State<ProfileScreen> {
       backgroundColor: AppColors.surfaceElevated,
       onRefresh: () => provider.checkForNewEpisodes(force: true),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 6, 20, 112),
-      children: [
-        // Filter chips
-        Wrap(
-          spacing: 8,
-          children: [
-            ChoiceChip(
-              label: const Text('همه'),
-              selected: _filter == _WatchedFilter.all,
-              onSelected: (_) => setState(() => _filter = _WatchedFilter.all),
-              showCheckmark: false,
+        padding: isDesktop
+            ? const EdgeInsets.fromLTRB(32, 8, 32, 32)
+            : const EdgeInsets.fromLTRB(20, 6, 20, 112),
+        children: [
+          // Filter chips
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('همه'),
+                selected: _filter == _WatchedFilter.all,
+                onSelected: (_) => setState(() => _filter = _WatchedFilter.all),
+                showCheckmark: false,
+              ),
+              ChoiceChip(
+                label: Text('سریال‌ها (${seriesList.length})'),
+                selected: _filter == _WatchedFilter.series,
+                onSelected: (_) =>
+                    setState(() => _filter = _WatchedFilter.series),
+                showCheckmark: false,
+              ),
+              ChoiceChip(
+                label: Text('فیلم‌ها (${moviesList.length})'),
+                selected: _filter == _WatchedFilter.movies,
+                onSelected: (_) =>
+                    setState(() => _filter = _WatchedFilter.movies),
+                showCheckmark: false,
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 16),
+
+          if (visibleSeries.isEmpty && visibleMovies.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48),
+              child: _buildEmptyState(
+                context,
+                message: _filter == _WatchedFilter.series
+                    ? 'هنوز سریالی تماشا نکرده‌اید'
+                    : 'هنوز فیلمی تماشا نکرده‌اید',
+                icon: _filter == _WatchedFilter.series
+                    ? Icons.tv_rounded
+                    : Icons.movie_outlined,
+              ),
             ),
-            ChoiceChip(
-              label: Text('سریال‌ها (${seriesList.length})'),
-              selected: _filter == _WatchedFilter.series,
-              onSelected: (_) =>
-                  setState(() => _filter = _WatchedFilter.series),
-              showCheckmark: false,
+
+          if (visibleSeries.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.only(bottom: 10),
+              child: Text(
+                'سریال‌ها و پیشرفت تماشا',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.inkPrimary,
+                ),
+              ),
             ),
-            ChoiceChip(
-              label: Text('فیلم‌ها (${moviesList.length})'),
-              selected: _filter == _WatchedFilter.movies,
-              onSelected: (_) =>
-                  setState(() => _filter = _WatchedFilter.movies),
-              showCheckmark: false,
-            ),
+            if (isDesktop)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const spacing = 14.0;
+                  final columns = constraints.maxWidth >= 1120 ? 3 : 2;
+                  final tileWidth =
+                      (constraints.maxWidth - spacing * (columns - 1)) /
+                          columns;
+                  return Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
+                    children: visibleSeries
+                        .map(
+                          (series) => SizedBox(
+                            width: tileWidth,
+                            child: _SeriesProgressTile(
+                              progress: series,
+                              newEpisodesCount:
+                                  newEpisodesMap[series.mediaUrl] ?? 0,
+                              onDelete: () => _confirmAndDeleteWatchedSeries(
+                                context,
+                                provider,
+                                series,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  );
+                },
+              )
+            else
+              ...visibleSeries.map(
+                (series) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _SeriesProgressTile(
+                    progress: series,
+                    newEpisodesCount: newEpisodesMap[series.mediaUrl] ?? 0,
+                    onDelete: () => _confirmAndDeleteWatchedSeries(
+                      context,
+                      provider,
+                      series,
+                    ),
+                  ),
+                ),
+              ),
           ],
-        ),
 
-        const SizedBox(height: 16),
-
-        if (visibleSeries.isEmpty && visibleMovies.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 48),
-            child: _buildEmptyState(
-              context,
-              message: _filter == _WatchedFilter.series
-                  ? 'هنوز سریالی تماشا نکرده‌اید'
-                  : 'هنوز فیلمی تماشا نکرده‌اید',
-              icon: _filter == _WatchedFilter.series
-                  ? Icons.tv_rounded
-                  : Icons.movie_outlined,
-            ),
-          ),
-
-        if (visibleSeries.isNotEmpty) ...[
-          const Padding(
-            padding: EdgeInsets.only(bottom: 10),
-            child: Text(
-              'سریال‌ها و پیشرفت تماشا',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.inkPrimary,
+          if (visibleMovies.isNotEmpty) ...[
+            Padding(
+              padding: EdgeInsets.only(
+                top: visibleSeries.isNotEmpty ? (isDesktop ? 22 : 12) : 0,
+                bottom: 10,
               ),
-            ),
-          ),
-          ...visibleSeries.map(
-            (series) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _SeriesProgressTile(
-                progress: series,
-                newEpisodesCount: newEpisodesMap[series.mediaUrl] ?? 0,
-                onDelete: () => _confirmAndDeleteWatchedSeries(
-                  context,
-                  provider,
-                  series,
+              child: const Text(
+                'فیلم‌های تماشا شده',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.inkPrimary,
                 ),
               ),
             ),
-          ),
-        ],
-
-        if (visibleMovies.isNotEmpty) ...[
-          Padding(
-            padding: EdgeInsets.only(
-              top: visibleSeries.isNotEmpty ? 12 : 0,
-              bottom: 10,
-            ),
-            child: const Text(
-              'فیلم‌های تماشا شده',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: AppColors.inkPrimary,
-              ),
-            ),
-          ),
-          ...visibleMovies.map(
-            (movie) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _WatchedMovieTile(
-                item: movie,
-                onDelete: () => _confirmAndDeleteWatchedMovie(
-                  context,
-                  provider,
-                  movie,
+            if (isDesktop)
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const spacing = 14.0;
+                  final columns = constraints.maxWidth >= 1120 ? 3 : 2;
+                  final tileWidth =
+                      (constraints.maxWidth - spacing * (columns - 1)) /
+                          columns;
+                  return Wrap(
+                    spacing: spacing,
+                    runSpacing: spacing,
+                    children: visibleMovies
+                        .map(
+                          (movie) => SizedBox(
+                            width: tileWidth,
+                            child: _WatchedMovieTile(
+                              item: movie,
+                              onDelete: () => _confirmAndDeleteWatchedMovie(
+                                context,
+                                provider,
+                                movie,
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  );
+                },
+              )
+            else
+              ...visibleMovies.map(
+                (movie) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _WatchedMovieTile(
+                    item: movie,
+                    onDelete: () => _confirmAndDeleteWatchedMovie(
+                      context,
+                      provider,
+                      movie,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
+          ],
         ],
-      ],
-    ),
+      ),
     );
   }
 
@@ -387,6 +596,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     required IconData emptyIcon,
     required String listName,
     required String keyPrefix,
+    required bool isDesktop,
     required Future<void> Function(WatchlistItem) onRemove,
   }) {
     if (items.isEmpty) {
@@ -401,13 +611,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final cardWidth = (screenWidth * 0.34).clamp(132.0, 168.0);
 
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 112),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: (screenWidth / cardWidth).floor().clamp(2, 4),
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 16,
-        childAspectRatio: 0.62,
-      ),
+      padding: isDesktop
+          ? const EdgeInsets.fromLTRB(32, 10, 32, 32)
+          : const EdgeInsets.fromLTRB(20, 8, 20, 112),
+      gridDelegate: isDesktop
+          ? const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 196,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 18,
+              childAspectRatio: 0.62,
+            )
+          : SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: (screenWidth / cardWidth).floor().clamp(2, 4),
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 16,
+              childAspectRatio: 0.62,
+            ),
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
@@ -567,16 +786,73 @@ class _StatCard extends StatelessWidget {
   final String value;
   final IconData icon;
   final Color accent;
+  final bool compactHorizontal;
 
   const _StatCard({
     required this.label,
     required this.value,
     required this.icon,
     required this.accent,
+    this.compactHorizontal = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (compactHorizontal) {
+      return Expanded(
+        child: Container(
+          height: 70,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: accent, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      value,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.inkPrimary,
+                        height: 1.1,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.inkSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return Expanded(
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),

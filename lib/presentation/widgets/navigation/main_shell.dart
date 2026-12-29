@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +20,7 @@ class MainShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isWide = MediaQuery.of(context).size.width >= desktopBreakpoint;
+    final isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
     final downloadProvider = Provider.of<DownloadProvider?>(context);
     final activeDownloads = downloadProvider?.activeCount ?? 0;
 
@@ -72,13 +74,29 @@ class MainShell extends StatelessWidget {
                       break;
                   }
                 },
-                leading: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Icon(
-                    Icons.movie_filter_rounded,
-                    color: AppColors.accent,
-                    size: 28,
-                  ),
+                leading: Padding(
+                  padding: EdgeInsets.symmetric(vertical: isWindows ? 14 : 16),
+                  child: isWindows
+                      ? Container(
+                          key: const ValueKey('windows_nav_rail_brand_icon'),
+                          width: 42,
+                          height: 42,
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: AppColors.canvas,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Image.asset(
+                            'assets/icon/icon.png',
+                            fit: BoxFit.contain,
+                          ),
+                        )
+                      : const Icon(
+                          Icons.movie_filter_rounded,
+                          color: AppColors.accent,
+                          size: 28,
+                        ),
                 ),
                 destinations: [
                   const NavigationRailDestination(
