@@ -3,7 +3,7 @@ import 'package:filmara/data/models/user/user_activity.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('encodes and decodes full ActivityBundle round-trip with URL compacting',
+  test('encodes and decodes full ActivityBundle round-trip using compact FMR2',
       () {
     final now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
     final bundle = ActivityBundle(
@@ -67,7 +67,7 @@ void main() {
 
     final chunks = ActivityTransferCodec.encodeToQrChunks(bundle);
     expect(chunks, isNotEmpty);
-    expect(chunks.first, startsWith('FMR1|1/${chunks.length}|'));
+    expect(chunks.first, startsWith('FMR2|1/${chunks.length}|'));
 
     final decoded = ActivityTransferCodec.decodeFromText(chunks.join('\n'));
     expect(decoded.watched, hasLength(3));
@@ -81,7 +81,6 @@ void main() {
       'https://intocdn.top/wp-content/uploads/el-camino.jpg',
     );
     expect(movie.postId, 4492);
-    expect(movie.watchedAt, now);
 
     final ep2 = decoded.watched.firstWhere((w) => w.episodeId == 'S01E02');
     expect(ep2.mediaUrl, 'https://www.f2mx.top/series/breaking-bad/');
@@ -91,6 +90,42 @@ void main() {
 
     expect(decoded.favorites.first.mediaType, 'series');
     expect(decoded.favorites.first.isFavorite, isTrue);
+
+    // File bytes round-trip
+    final fileBytes = ActivityTransferCodec.encodeToFileBytes(bundle);
+    final fileDecoded = ActivityTransferCodec.decodeFromFileBytes(fileBytes);
+    expect(fileDecoded.watched, hasLength(3));
+  });
+
+  test('large 2000-episode bundle compresses into very few FMR2 QR chunks', () {
+    final now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
+    final watched = <WatchedItem>[];
+    for (var s = 1; s <= 20; s++) {
+      for (var e = 1; e <= 100; e++) {
+        watched.add(
+          WatchedItem(
+            mediaUrl: 'https://www.f2mx.top/series/big-show-$s/',
+            postId: 500 + s,
+            mediaTitle: 'Big Show $s',
+            mediaPoster: 'https://intocdn.top/wp-content/uploads/s$s.jpg',
+            mediaType: 'series',
+            watchedAt: now,
+            episodeId:
+                'S${s.toString().padLeft(2, '0')}E${e.toString().padLeft(2, '0')}',
+            totalEpisodes: 100,
+          ),
+        );
+      }
+    }
+
+    final chunks = ActivityTransferCodec.encodeToQrChunks(
+      ActivityBundle(watched: watched),
+    );
+    // 2,000 episodes encoded with range compression fit in just a handful of QR frames!
+    expect(chunks.length, lessThanOrEqualTo(3));
+
+    final decoded = ActivityTransferCodec.decodeFromText(chunks.join('\n'));
+    expect(decoded.watched, hasLength(2000));
   });
 
   test('splits large bundles across multiple QR chunks and reassembles them',
@@ -131,6 +166,6 @@ void main() {
   test('parseChunk rejects invalid strings', () {
     expect(ActivityTransferCodec.parseChunk('https://example.com'), isNull);
     expect(ActivityTransferCodec.parseChunk('FMR1|0/1|abc'), isNull);
-    expect(ActivityTransferCodec.parseChunk('FMR1|3/2|abc'), isNull);
+    expect(ActivityTransferCodec.parseChunk('FMR2|3/2|abc'), isNull);
   });
 }

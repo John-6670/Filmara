@@ -2,14 +2,18 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../../../core/services/app_settings_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/share_utils.dart';
+import '../../../core/utils/utils.dart';
 import '../../../data/models/media/media_detail.dart';
 import '../../../providers/app_settings_provider.dart';
+import '../../../providers/player_scan_provider.dart';
 import 'trailer_fullscreen_page.dart';
 import 'trailer_playback_controller.dart';
 import 'trailer_player_view.dart';
@@ -286,8 +290,12 @@ class _DetailBackdropState extends State<DetailBackdrop>
               ),
             ),
 
-            // Manual trailer play pill when auto-stream is disabled
-            if (hasTrailer && !autoStream && !_trailerMounted)
+            // Manual trailer play pill when auto-stream is disabled or Windows fallback
+            if (hasTrailer &&
+                ((!autoStream && !_trailerMounted) ||
+                    (!kIsWeb &&
+                        defaultTargetPlatform == TargetPlatform.windows &&
+                        _trailerFailed)))
               Positioned(
                 left: 16,
                 bottom: 18,
@@ -308,24 +316,53 @@ class _DetailBackdropState extends State<DetailBackdrop>
                           ),
                           child: InkWell(
                             customBorder: const StadiumBorder(),
-                            onTap: _startManualTrailer,
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
+                            onTap: (!kIsWeb &&
+                                    defaultTargetPlatform ==
+                                        TargetPlatform.windows &&
+                                    _trailerFailed)
+                                ? () {
+                                    final choice =
+                                        Provider.of<AppSettingsProvider?>(
+                                              context,
+                                              listen: false,
+                                            )?.externalPlayer ??
+                                            const PlayerChoice.ask();
+                                    final scanned =
+                                        Provider.of<PlayerScanProvider?>(
+                                              context,
+                                              listen: false,
+                                            )?.players ??
+                                            const [];
+                                    openVideoInExternalPlayer(
+                                      context,
+                                      trailerUrl,
+                                      choice: choice,
+                                      scannedPlayers: scanned,
+                                    );
+                                  }
+                                : _startManualTrailer,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 8,
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     Icons.play_arrow_rounded,
                                     color: AppColors.accent,
                                     size: 20,
                                   ),
-                                  SizedBox(width: 6),
+                                  const SizedBox(width: 6),
                                   Text(
-                                    'پخش تریلر',
-                                    style: TextStyle(
+                                    (!kIsWeb &&
+                                            defaultTargetPlatform ==
+                                                TargetPlatform.windows &&
+                                            _trailerFailed)
+                                        ? 'پخش تریلر در پخش‌کننده خارجی'
+                                        : 'پخش تریلر',
+                                    style: const TextStyle(
                                       color: AppColors.inkPrimary,
                                       fontSize: 12.5,
                                       fontWeight: FontWeight.w700,

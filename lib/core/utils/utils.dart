@@ -1,9 +1,12 @@
-import 'package:android_intent_plus/android_intent.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../constants/app_constants.dart';
+import '../platform/platform_bridge.dart';
 import '../services/app_settings_service.dart';
+import '../theme/app_theme.dart';
 
 String resolveImage(String? p) {
   if (p == null) return '';
@@ -32,7 +35,6 @@ String decodeEntities(String input) {
       .replaceAll('&apos;', "'")
       .replaceAll('&nbsp;', ' ');
 
-  // Hex numeric entities: &#x2019;
   result = result.replaceAllMapped(
     RegExp(r'&#[xX]([0-9a-fA-F]+);'),
     (m) {
@@ -42,7 +44,6 @@ String decodeEntities(String input) {
     },
   );
 
-  // Decimal numeric entities: &#8217;, &#8211;, &#038;
   result = result.replaceAllMapped(
     RegExp(r'&#(\d+);'),
     (m) {
@@ -65,78 +66,103 @@ String persianToLatinDigits(String input) {
   return out;
 }
 
-String? packageNameForExternalPlayer(ExternalPlayerOption player) {
-  switch (player) {
-    case ExternalPlayerOption.system:
-      return null;
-    case ExternalPlayerOption.kmplayer:
-      return 'com.kmplayer';
-    case ExternalPlayerOption.vlc:
-      return 'org.videolan.vlc';
-    case ExternalPlayerOption.mxplayer:
-      return 'com.mxtech.videoplayer.pro';
-  }
-}
-
-/// Returns the ordered list of Android package names to try for [player].
-List<String> candidatePackagesForExternalPlayer(ExternalPlayerOption player) {
-  switch (player) {
-    case ExternalPlayerOption.system:
-      return const [];
-    case ExternalPlayerOption.kmplayer:
-      return const ['com.kmplayer'];
-    case ExternalPlayerOption.vlc:
-      return const ['org.videolan.vlc'];
-    case ExternalPlayerOption.mxplayer:
-      return const [
-        'com.mxtech.videoplayer.pro',
-        'com.mxtech.videoplayer.ad',
-      ];
-  }
-}
-
-/// Opens [videoUrl] in the chosen external [player].
-/// Returns `true` if the requested player (or system handler on desktop/web)
-/// launched cleanly, or `false` if it had to fall back or failed.
-Future<bool> openInExternalPlayer(
-  String? videoUrl,
-  ExternalPlayerOption player,
-) async {
+/// Opens [videoUrl] (or local file path) in the chosen external player.
+/// On Android, uses the native MethodChannel (`PlatformBridge.openVideo`).
+/// On Windows, launches the detected player exe directly via `Process.start`
+/// and NEVER falls back to the browser for remote video links.
+/// Returns `true` if playback launched cleanly.
+Future<bool> openVideoInExternalPlayer(
+  BuildContext? context,
+  String? videoUrl, {
+  required PlayerChoice choice,
+  List<ScannedPlayer> scannedPlayers = const [],
+}) async {
   if (videoUrl == null || videoUrl.trim().isEmpty) return false;
   final trimmed = videoUrl.trim();
 
+  // Android native intent launch
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    final packages = candidatePackagesForExternalPlayer(player);
-    for (final pkg in packages) {
-      try {
-        final intent = AndroidIntent(
-          action: 'android.intent.action.VIEW',
-          data: trimmed,
-          package: pkg,
-          type: 'video/*',
-        );
-        await intent.launch();
-        return true;
-      } catch (e) {
-        debugPrint('Failed to launch $pkg: $e');
-      }
-    }
-
-    // Fallback to generic system video chooser
-    try {
-      final fallbackIntent = AndroidIntent(
-        action: 'android.intent.action.VIEW',
-        data: trimmed,
-        type: 'video/*',
+    if (!choice.isAsk && choice.id != null) {
+      final res = await PlatformBridge.openVideo(
+        urlOrPath: trimmed,
+        package: choice.id,
       );
-      await fallbackIntent.launch();
-      return player == ExternalPlayerOption.system;
-    } catch (e) {
-      debugPrint('Failed to launch system video chooser: $e');
-      return false;
+      if (res == OpenVideoResult.ok) return true;
+      // Fallback to generic system chooser
+      final fallback = await PlatformBridge.openVideo(urlOrPath: trimmed);
+      return fallback == OpenVideoResult.ok;
     }
+    final res = await PlatformBridge.openVideo(urlOrPath: trimmed);
+    return res == OpenVideoResult.ok;
   }
 
+  // Windows direct executable launch (never open browser for video URLs)
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    final players = scannedPlayers.isNotEmpty
+        ? scannedPlayers
+        : await PlatformBridge.listVideoPlayers();
+
+    if (choice.isAsk) {
+      if (players.isEmpty) {
+        final isRemote =
+            trimmed.startsWith('http://') || trimmed.startsWith('https://');
+        if (!isRemote) {
+          final res = await PlatformBridge.openVideo(urlOrPath: trimmed);
+          return res == OpenVideoResult.ok;
+        }
+        if (context != null && context.mounted) {
+          await _showNoWindowsPlayerDialog(context, trimmed);
+        }
+        return false;
+      }
+
+      if (context != null && context.mounted) {
+        final selected = await _showWindowsPlayerPickerDialog(
+          context,
+          players,
+          trimmed,
+        );
+        if (selected == null) return false;
+        if (selected == '__copy__') {
+          await Clipboard.setData(ClipboardData(text: trimmed));
+          return false;
+        }
+        final res = await PlatformBridge.openVideo(
+          urlOrPath: trimmed,
+          package: selected,
+        );
+        if (res == OpenVideoResult.ok) return true;
+      } else {
+        final res = await PlatformBridge.openVideo(
+          urlOrPath: trimmed,
+          package: players.first.id,
+        );
+        return res == OpenVideoResult.ok;
+      }
+      return false;
+    }
+
+    final res = await PlatformBridge.openVideo(
+      urlOrPath: trimmed,
+      package: choice.id,
+    );
+    if (res == OpenVideoResult.ok) return true;
+
+    if (res == OpenVideoResult.notFound && players.isNotEmpty) {
+      final fallback = await PlatformBridge.openVideo(
+        urlOrPath: trimmed,
+        package: players.first.id,
+      );
+      if (fallback == OpenVideoResult.ok) return true;
+    }
+
+    if (context != null && context.mounted) {
+      await _showNoWindowsPlayerDialog(context, trimmed);
+    }
+    return false;
+  }
+
+  // Web / iOS / macOS
   try {
     final uri = Uri.parse(trimmed);
     return await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -146,6 +172,97 @@ Future<bool> openInExternalPlayer(
   }
 }
 
-Future<void> openInKMPlayer(String? videoUrl) async {
-  await openInExternalPlayer(videoUrl, ExternalPlayerOption.kmplayer);
+Future<String?> _showWindowsPlayerPickerDialog(
+  BuildContext context,
+  List<ScannedPlayer> players,
+  String url,
+) {
+  return showDialog<String>(
+    context: context,
+    builder: (dialogContext) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        backgroundColor: AppColors.surfaceElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: const Text('انتخاب پخش‌کننده'),
+        content: SizedBox(
+          width: 340,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final p in players)
+                ListTile(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  leading: const Icon(
+                    Icons.play_circle_outline_rounded,
+                    color: AppColors.accent,
+                  ),
+                  title: Text(p.label),
+                  onTap: () => Navigator.pop(dialogContext, p.id),
+                ),
+              const Divider(color: AppColors.border),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                leading: const Icon(
+                  Icons.copy_rounded,
+                  color: AppColors.inkSecondary,
+                ),
+                title: const Text('کپی لینک'),
+                onTap: () => Navigator.pop(dialogContext, '__copy__'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _showNoWindowsPlayerDialog(
+  BuildContext context,
+  String url,
+) {
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        backgroundColor: AppColors.surfaceElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: const Text('پخش‌کننده ویدیو یافت نشد'),
+        content: const Text(
+          'برای پخش مستقیم ویدیو در ویندوز، لطفاً یکی از پخش‌کننده‌هایی مانند VLC، MPC-HC، PotPlayer یا mpv را نصب کنید.',
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: url));
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: const Text('کپی لینک'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              final vlcUri = Uri.parse('https://www.videolan.org/vlc/');
+              await launchUrl(vlcUri, mode: LaunchMode.externalApplication);
+              if (dialogContext.mounted) Navigator.pop(dialogContext);
+            },
+            icon: const Icon(Icons.download_rounded, size: 18),
+            label: const Text('دانلود VLC'),
+          ),
+        ],
+      ),
+    ),
+  );
 }

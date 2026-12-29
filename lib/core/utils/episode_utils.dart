@@ -104,8 +104,8 @@ int resolveTotalEpisodes(SeriesDetail series, List<SeasonEpisodes> seasons) {
 }
 
 /// Computes the next unwatched episode for [progress].
-/// When [seasons] is provided, picks the first unwatched episode across the
-/// ordered season list (preferring episodes after the latest watched).
+/// When [seasons] is provided, picks the **first unwatched episode** across
+/// the ordered `(season, episode)` list so gaps are never skipped.
 /// Otherwise falls back to incrementing the highest watched `SxxEyy` code.
 ({String episodeId, String label, String? seasonLabel})?
     computeNextUnwatchedEpisode(
@@ -119,22 +119,6 @@ int resolveTotalEpisodes(SeriesDetail series, List<SeasonEpisodes> seasons) {
       for (final s in seasons) ...s.episodes,
     ];
     if (flat.isNotEmpty) {
-      int lastWatchedIdx = -1;
-      for (var i = 0; i < flat.length; i++) {
-        if (progress.watchedEpisodeIds.contains(flat[i].episodeId)) {
-          lastWatchedIdx = i;
-        }
-      }
-      for (var i = lastWatchedIdx + 1; i < flat.length; i++) {
-        final ep = flat[i];
-        if (!progress.watchedEpisodeIds.contains(ep.episodeId)) {
-          return (
-            episodeId: ep.episodeId,
-            label: ep.episodeId,
-            seasonLabel: ep.seasonLabel,
-          );
-        }
-      }
       for (final ep in flat) {
         if (!progress.watchedEpisodeIds.contains(ep.episodeId)) {
           return (

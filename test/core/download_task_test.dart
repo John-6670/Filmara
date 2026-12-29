@@ -21,6 +21,8 @@ class _FakeDownloadManagerService extends DownloadManagerService {
     String? episodeLabel,
     required String quality,
     required String url,
+    DownloadKind kind = DownloadKind.media,
+    String? targetDirectory,
   }) async {
     final existing = loadTasks()
         .where(

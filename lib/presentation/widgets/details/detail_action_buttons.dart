@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/services/next_episode_resolver.dart';
+import '../../../../core/services/playback_coordinator.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/media/media_detail.dart';
+import '../../../../data/models/media/series_detail.dart';
 import '../../../../data/models/user/user_activity.dart';
 import '../../../../providers/download_provider.dart';
 import '../../../../providers/user_activity_provider.dart';
@@ -41,7 +44,7 @@ class DetailActionButtons extends StatelessWidget {
 
     final hasValidMedia =
         !isLoading && media.url.isNotEmpty && media.url != '/nothing';
-    final isSeries = media.type == 'series';
+    final isSeries = media.type == 'series' || media is SeriesDetail;
     final isWatched =
         hasValidMedia && !isSeries && activity.isMovieWatched(media.url);
     final inWatchlist = hasValidMedia && activity.isInWatchlistSync(media.url);
@@ -50,10 +53,39 @@ class DetailActionButtons extends StatelessWidget {
         ? (downloadProvider?.activeTasksForMedia(media.url).length ?? 0)
         : 0;
 
+    final NextEpisodeResolution? seriesResolution =
+        (hasValidMedia && media is SeriesDetail)
+            ? NextEpisodeResolver.resolve(
+                media as SeriesDetail,
+                activity.watchedEpisodesFor(media.url),
+              )
+            : null;
+
     final playButton = ElevatedButton.icon(
-      onPressed: isLoading ? null : onPlayPressed,
-      icon: const Icon(Icons.play_arrow_rounded, size: 22),
-      label: const Text('پخش'),
+      onPressed: isLoading
+          ? null
+          : (seriesResolution != null && seriesResolution.allWatched)
+              ? null
+              : (seriesResolution != null && seriesResolution.target != null)
+                  ? () => PlaybackCoordinator.playNextEpisode(
+                        context,
+                        seriesUrl: media.url,
+                        title: media.title,
+                        postId: media.postId,
+                        preloadedDetail: media as SeriesDetail,
+                      )
+                  : onPlayPressed,
+      icon: Icon(
+        (seriesResolution != null && seriesResolution.allWatched)
+            ? Icons.check_circle_rounded
+            : Icons.play_arrow_rounded,
+        size: 22,
+      ),
+      label: Text(
+        seriesResolution != null ? seriesResolution.buttonLabel : 'پخش',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       style: isDesktop
           ? ElevatedButton.styleFrom(minimumSize: const Size(148, 46))
           : null,
@@ -64,14 +96,14 @@ class DetailActionButtons extends StatelessWidget {
       icon: Icon(
         activeForMedia > 0
             ? Icons.downloading_rounded
-            : Icons.download_rounded,
+            : (isSeries ? Icons.list_alt_rounded : Icons.download_rounded),
         size: 20,
         color: activeForMedia > 0 ? AppColors.accent : null,
       ),
       label: Text(
         activeForMedia > 0
             ? 'در حال دانلود ($activeForMedia)'
-            : 'دانلود',
+            : (isSeries ? 'انتخاب قسمت' : 'دانلود'),
       ),
       style: OutlinedButton.styleFrom(
         minimumSize: isDesktop ? const Size(148, 46) : null,

@@ -1,3 +1,13 @@
+enum DownloadKind {
+  media,
+  update;
+
+  static DownloadKind fromStorage(String? value) {
+    if (value == 'update') return DownloadKind.update;
+    return DownloadKind.media;
+  }
+}
+
 enum DownloadStatus {
   queued,
   downloading,
@@ -23,6 +33,7 @@ class DownloadTask {
   final String url;
   final String savePath;
   final DownloadStatus status;
+  final DownloadKind kind;
   final double progress;
   final int totalBytes;
   final int downloadedBytes;
@@ -38,6 +49,7 @@ class DownloadTask {
     required this.url,
     required this.savePath,
     required this.status,
+    this.kind = DownloadKind.media,
     this.progress = 0.0,
     this.totalBytes = 0,
     this.downloadedBytes = 0,
@@ -54,6 +66,7 @@ class DownloadTask {
         url: json['url'] as String? ?? '',
         savePath: json['savePath'] as String? ?? '',
         status: DownloadStatus.fromStorage(json['status'] as String?),
+        kind: DownloadKind.fromStorage(json['kind'] as String?),
         progress: (json['progress'] as num?)?.toDouble() ?? 0.0,
         totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
         downloadedBytes: (json['downloadedBytes'] as num?)?.toInt() ?? 0,
@@ -72,6 +85,7 @@ class DownloadTask {
         'url': url,
         'savePath': savePath,
         'status': status.name,
+        'kind': kind.name,
         'progress': progress,
         'totalBytes': totalBytes,
         'downloadedBytes': downloadedBytes,
@@ -81,6 +95,7 @@ class DownloadTask {
 
   DownloadTask copyWith({
     DownloadStatus? status,
+    DownloadKind? kind,
     double? progress,
     int? totalBytes,
     int? downloadedBytes,
@@ -97,6 +112,7 @@ class DownloadTask {
       url: url,
       savePath: savePath ?? this.savePath,
       status: status ?? this.status,
+      kind: kind ?? this.kind,
       progress: progress ?? this.progress,
       totalBytes: totalBytes ?? this.totalBytes,
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,

@@ -423,9 +423,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('settings_external_player')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('player_option_vlc')));
+    await tester.tap(find.byKey(const ValueKey('player_option_ask')));
     await tester.pumpAndSettle();
-    expect(settingsProvider.externalPlayer, ExternalPlayerOption.vlc);
+    expect(settingsProvider.externalPlayer, const PlayerChoice.ask());
   });
 
   testWidgets(
@@ -766,7 +766,6 @@ void main() {
                 height: 260,
                 child: MovieCard(
                   movie: movie,
-                  showQuickWatchToggle: true,
                   onTap: () => cardTapped = true,
                 ),
               ),
@@ -777,18 +776,18 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final toggleFinder = find.byKey(ValueKey('quick_watch_toggle_${movie.url}'));
+    final toggleFinder = find.byKey(ValueKey('watchlist_toggle_${movie.url}'));
     expect(toggleFinder, findsOneWidget);
-    expect(activityProvider.isMovieWatched(movie.url), isFalse);
+    expect(activityProvider.isInWatchlistSync(movie.url), isFalse);
 
     await tester.tap(toggleFinder);
     await tester.pumpAndSettle();
-    expect(activityProvider.isMovieWatched(movie.url), isTrue);
+    expect(activityProvider.isInWatchlistSync(movie.url), isTrue);
     expect(cardTapped, isFalse);
 
     await tester.tap(toggleFinder);
     await tester.pumpAndSettle();
-    expect(activityProvider.isMovieWatched(movie.url), isFalse);
+    expect(activityProvider.isInWatchlistSync(movie.url), isFalse);
     expect(cardTapped, isFalse);
   });
 
@@ -849,7 +848,6 @@ void main() {
                 height: 260,
                 child: MovieCard(
                   movie: series,
-                  showQuickWatchToggle: true,
                   onTap: () => cardTapped = true,
                 ),
               ),
@@ -861,25 +859,22 @@ void main() {
     await tester.pumpAndSettle();
 
     final toggleFinder =
-        find.byKey(const ValueKey('quick_watch_toggle_$seriesUrl'));
+        find.byKey(const ValueKey('watchlist_toggle_$seriesUrl'));
     expect(toggleFinder, findsOneWidget);
-    expect(activityProvider.isSeriesCompleted(seriesUrl), isFalse);
+    expect(activityProvider.isInWatchlistSync(seriesUrl), isFalse);
 
     await tester.tap(toggleFinder);
     await tester.pumpAndSettle();
-    expect(activityProvider.isSeriesCompleted(seriesUrl), isTrue);
-    expect(activityProvider.isEpisodeWatched(seriesUrl, 'S01E01'), isTrue);
-    expect(activityProvider.isEpisodeWatched(seriesUrl, 'S01E02'), isTrue);
+    expect(activityProvider.isInWatchlistSync(seriesUrl), isTrue);
     expect(cardTapped, isFalse);
 
     await tester.tap(toggleFinder);
     await tester.pumpAndSettle();
-    expect(activityProvider.isSeriesCompleted(seriesUrl), isFalse);
-    expect(activityProvider.watchedEpisodeCountFor(seriesUrl), 0);
+    expect(activityProvider.isInWatchlistSync(seriesUrl), isFalse);
     expect(cardTapped, isFalse);
   });
 
-  testWidgets('MovieCard hides quick watch toggle by default', (tester) async {
+  testWidgets('MovieCard hides watchlist toggle when showWatchlistToggle is false', (tester) async {
     final activityProvider = UserActivityProvider(_InMemoryUserActivityService());
     await activityProvider.loadAll();
 
@@ -901,6 +896,7 @@ void main() {
                 height: 260,
                 child: MovieCard(
                   movie: movie,
+                  showWatchlistToggle: false,
                   onTap: () {},
                 ),
               ),
@@ -912,7 +908,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.byKey(ValueKey('quick_watch_toggle_${movie.url}')),
+      find.byKey(ValueKey('watchlist_toggle_${movie.url}')),
       findsNothing,
     );
   });
@@ -1301,6 +1297,11 @@ void main() {
     expect(find.byKey(const ValueKey('settings_auto_stream_trailer')), findsOneWidget);
     expect(find.byKey(const ValueKey('settings_export_qr')), findsOneWidget);
     expect(find.byKey(const ValueKey('settings_erase_all')), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('settings_version_label')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.byKey(const ValueKey('settings_version_label')), findsOneWidget);
 
     // SearchScreen desktop (sidebar + results pane)
@@ -1339,8 +1340,8 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Breaking Bad'), findsOneWidget);
-    expect(find.text('پخش'), findsOneWidget);
-    expect(find.text('دانلود'), findsOneWidget);
+    expect(find.textContaining('تماشا'), findsWidgets);
+    expect(find.text('انتخاب قسمت'), findsOneWidget);
     expect(find.text('پیشرفت تماشای سریال'), findsOneWidget);
 
     searchProvider.dispose();
@@ -1436,6 +1437,8 @@ class _FakeDownloadManagerService extends DownloadManagerService {
     String? episodeLabel,
     required String quality,
     required String url,
+    DownloadKind kind = DownloadKind.media,
+    String? targetDirectory,
   }) async {
     final existing = loadTasks()
         .where(

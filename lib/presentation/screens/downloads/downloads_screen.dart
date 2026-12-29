@@ -8,6 +8,7 @@ import '../../../core/utils/utils.dart';
 import '../../../data/models/download/download_task.dart';
 import '../../../providers/app_settings_provider.dart';
 import '../../../providers/download_provider.dart';
+import '../../../providers/player_scan_provider.dart';
 import '../../widgets/app_snackbar.dart';
 
 class DownloadsScreen extends StatelessWidget {
@@ -66,7 +67,7 @@ class DownloadsScreen extends StatelessWidget {
         ),
         body: Consumer<DownloadProvider>(
           builder: (context, provider, child) {
-            final tasks = provider.tasks;
+            final tasks = provider.mediaTasks;
             if (tasks.isEmpty) {
               return Center(
                 child: Column(
@@ -213,11 +214,21 @@ class DownloadsScreen extends StatelessWidget {
                                           context,
                                           listen: false,
                                         )?.externalPlayer ??
-                                        ExternalPlayerOption.system;
+                                        const PlayerChoice.ask();
+                                final scanned =
+                                    Provider.of<PlayerScanProvider?>(
+                                          context,
+                                          listen: false,
+                                        )?.players ??
+                                        const [];
                                 final target =
                                     kIsWeb ? task.url : task.savePath;
-                                final ok =
-                                    await openInExternalPlayer(target, player);
+                                final ok = await openVideoInExternalPlayer(
+                                  context,
+                                  target,
+                                  choice: player,
+                                  scannedPlayers: scanned,
+                                );
                                 if (!ok && context.mounted) {
                                   AppSnackBar.showWarning(
                                     context,

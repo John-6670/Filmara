@@ -6,9 +6,12 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../providers/device_profile_provider.dart';
 import '../../../providers/download_provider.dart';
+import '../../../providers/update_provider.dart';
+import '../app_snackbar.dart';
 
-class MainShell extends StatelessWidget {
+class MainShell extends StatefulWidget {
   final StatefulNavigationShell navigationShell;
   static const double desktopBreakpoint = 840;
 
@@ -18,20 +21,130 @@ class MainShell extends StatelessWidget {
   });
 
   @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  DateTime? _lastBackAt;
+
+  @override
   Widget build(BuildContext context) {
-    final isWide = MediaQuery.of(context).size.width >= desktopBreakpoint;
+    final navigationShell = widget.navigationShell;
+    final deviceProfile = Provider.of<DeviceProfileProvider?>(context);
+    final isTv = deviceProfile?.isTv ?? false;
+    final isLeanback = deviceProfile?.isLeanback ?? false;
+    final isWide =
+        isLeanback || MediaQuery.of(context).size.width >= MainShell.desktopBreakpoint;
     final isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
     final downloadProvider = Provider.of<DownloadProvider?>(context);
+    final updateProvider = Provider.of<UpdateProvider?>(context);
     final activeDownloads = downloadProvider?.activeCount ?? 0;
 
-    if (isWide) {
-      return Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          backgroundColor: AppColors.canvas,
-          body: Row(
+    final showUpdateBanner = updateProvider != null &&
+        updateProvider.hasUpdate &&
+        !updateProvider.isDismissed;
+
+    Widget wrapShell(Widget child) {
+      if (isTv) {
+        child = MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: MediaQuery.textScalerOf(context).clamp(
+              minScaleFactor: 1.15,
+              maxScaleFactor: 1.35,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: child,
+          ),
+        );
+      }
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        child = PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            final now = DateTime.now();
+            if (_lastBackAt == null ||
+                now.difference(_lastBackAt!) > const Duration(seconds: 2)) {
+              _lastBackAt = now;
+              AppSnackBar.showInfo(
+                context,
+                'برای خروج دوباره بازگشت را بزنید',
+                duration: const Duration(seconds: 2),
+              );
+            }
+          },
+          child: child,
+        );
+      }
+      return child;
+    }
+
+    Widget buildUpdateBanner() {
+      if (!showUpdateBanner) return const SizedBox.shrink();
+      final rel = updateProvider.latestRelease!;
+      final ready = updateProvider.isReadyToInstall;
+      final downloading = updateProvider.isDownloading;
+      return Material(
+        color: AppColors.surfaceElevated,
+        child: Container(
+          key: const ValueKey('update_banner'),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: const BoxDecoration(
+            border: Border(bottom: BorderSide(color: AppColors.border)),
+          ),
+          child: Row(
             children: [
-              NavigationRail(
+              Icon(
+                ready ? Icons.system_update_rounded : Icons.new_releases_rounded,
+                color: AppColors.accent,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  ready
+                      ? 'نسخه ${rel.version} آماده نصب است'
+                      : downloading
+                          ? 'در حال دانلود نسخه ${rel.version} (${(updateProvider.downloadProgress * 100).round()}%)'
+                          : 'نسخه جدید ${rel.version} در دسترس است',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.inkPrimary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (!downloading)
+                TextButton(
+                  onPressed: ready
+                      ? updateProvider.installUpdate
+                      : updateProvider.downloadUpdate,
+                  child: Text(ready ? 'نصب' : 'دانلود'),
+                ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded, size: 18),
+                onPressed: updateProvider.dismissBanner,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (isWide) {
+      return wrapShell(
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            backgroundColor: AppColors.canvas,
+            body: Row(
+              children: [
+                NavigationRail(
                 key: const ValueKey('desktop_nav_rail'),
                 backgroundColor: AppColors.surface,
                 selectedIndex: navigationShell.currentIndex == 0 ? 0 : 3,
@@ -138,18 +251,39 @@ class MainShell extends StatelessWidget {
                 ],
               ),
               const VerticalDivider(width: 1, color: AppColors.border),
-              Expanded(child: navigationShell),
+              Expanded(
+                child: Column(
+                  children: [
+                    buildUpdateBanner(),
+                    Expanded(child: navigationShell),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
+      ),
       );
     }
 
-    return Scaffold(
-      backgroundColor: AppColors.canvas,
-      body: Stack(
-        children: [
-          navigationShell,
+    return wrapShell(
+      Scaffold(
+        backgroundColor: AppColors.canvas,
+        body: Stack(
+          children: [
+            Column(
+              children: [
+                if (showUpdateBanner)
+                  SafeArea(
+                    bottom: false,
+                    child: Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: buildUpdateBanner(),
+                    ),
+                  ),
+                Expanded(child: navigationShell),
+              ],
+            ),
           Positioned(
             left: 20,
             right: 20,
@@ -186,6 +320,7 @@ class MainShell extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -406,36 +541,40 @@ class _NavPillItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.accent : Colors.transparent,
-          borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              selected ? activeIcon : icon,
-              size: 21,
-              color: selected ? AppColors.canvas : AppColors.inkSecondary,
-            ),
-            const SizedBox(width: 7),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        focusColor: AppColors.accent.withValues(alpha: 0.28),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          height: 48,
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                selected ? activeIcon : icon,
+                size: 21,
                 color: selected ? AppColors.canvas : AppColors.inkSecondary,
               ),
-            ),
-          ],
+              const SizedBox(width: 7),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? AppColors.canvas : AppColors.inkSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -14,10 +14,19 @@ class DownloadProvider extends ChangeNotifier {
 
   List<DownloadTask> get tasks => List.unmodifiable(_tasks);
 
+  List<DownloadTask> get mediaTasks => _tasks
+      .where((t) => t.kind == DownloadKind.media)
+      .toList(growable: false);
+
+  List<DownloadTask> get updateTasks => _tasks
+      .where((t) => t.kind == DownloadKind.update)
+      .toList(growable: false);
+
   List<DownloadTask> get activeTasks => _tasks
       .where((t) =>
-          t.status == DownloadStatus.downloading ||
-          t.status == DownloadStatus.queued)
+          t.kind == DownloadKind.media &&
+          (t.status == DownloadStatus.downloading ||
+              t.status == DownloadStatus.queued))
       .toList(growable: false);
 
   int get activeCount => activeTasks.length;
@@ -51,6 +60,8 @@ class DownloadProvider extends ChangeNotifier {
     String? episodeLabel,
     required String quality,
     required String url,
+    DownloadKind kind = DownloadKind.media,
+    String? targetDirectory,
   }) async {
     final task = await _service.enqueue(
       mediaUrl: mediaUrl,
@@ -58,6 +69,8 @@ class DownloadProvider extends ChangeNotifier {
       episodeLabel: episodeLabel,
       quality: quality,
       url: url,
+      kind: kind,
+      targetDirectory: targetDirectory,
     );
     _tasks = _service.loadTasks();
     notifyListeners();

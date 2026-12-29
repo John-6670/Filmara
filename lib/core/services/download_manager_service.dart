@@ -67,11 +67,14 @@ class DownloadManagerService {
     String? episodeLabel,
     required String quality,
     required String url,
+    DownloadKind kind = DownloadKind.media,
+    String? targetDirectory,
   }) async {
     final existing = loadTasks()
         .where(
           (t) =>
               t.url == url &&
+              t.kind == kind &&
               (t.status == DownloadStatus.queued ||
                   t.status == DownloadStatus.downloading),
         )
@@ -81,7 +84,7 @@ class DownloadManagerService {
     }
 
     final id = '${url.hashCode}_${DateTime.now().millisecondsSinceEpoch}';
-    final safeName = _buildFileName(title, episodeLabel, quality, url);
+    final safeName = _buildFileName(title, episodeLabel, quality, url, kind);
     String savePath = safeName;
 
     if (kIsWeb) {
@@ -94,6 +97,7 @@ class DownloadManagerService {
         url: url,
         savePath: safeName,
         status: DownloadStatus.completed,
+        kind: kind,
         progress: 1.0,
         createdAt: DateTime.now(),
       );
@@ -106,13 +110,22 @@ class DownloadManagerService {
     }
 
     try {
-      final dir = await getDownloadsDirectory() ??
-          await getApplicationDocumentsDirectory();
-      final filmaraDir = Directory('${dir.path}${Platform.pathSeparator}Filmara');
-      if (!filmaraDir.existsSync()) {
-        await filmaraDir.create(recursive: true);
+      Directory targetDir;
+      if (targetDirectory != null && targetDirectory.trim().isNotEmpty) {
+        targetDir = Directory(targetDirectory.trim());
+      } else if (kind == DownloadKind.update) {
+        final temp = await getTemporaryDirectory();
+        targetDir =
+            Directory('${temp.path}${Platform.pathSeparator}FilmaraUpdates');
+      } else {
+        final dir = await getDownloadsDirectory() ??
+            await getApplicationDocumentsDirectory();
+        targetDir = Directory('${dir.path}${Platform.pathSeparator}Filmara');
       }
-      savePath = '${filmaraDir.path}${Platform.pathSeparator}$safeName';
+      if (!targetDir.existsSync()) {
+        await targetDir.create(recursive: true);
+      }
+      savePath = '${targetDir.path}${Platform.pathSeparator}$safeName';
     } catch (_) {
       savePath = safeName;
     }
@@ -126,6 +139,7 @@ class DownloadManagerService {
       url: url,
       savePath: savePath,
       status: DownloadStatus.queued,
+      kind: kind,
       createdAt: DateTime.now(),
     );
     await _save(task);
@@ -172,8 +186,9 @@ class DownloadManagerService {
       final isPartial = response.statusCode == 206 && existingBytes > 0;
       final contentLenHeader = response.headers.value('content-length');
       final contentLen = int.tryParse(contentLenHeader ?? '') ?? 0;
-      final totalBytes =
-          isPartial ? existingBytes + contentLen : (contentLen > 0 ? contentLen : current.totalBytes);
+      final totalBytes = isPartial
+          ? existingBytes + contentLen
+          : (contentLen > 0 ? contentLen : current.totalBytes);
 
       final sink = file!.openWrite(
         mode: isPartial ? FileMode.append : FileMode.write,
@@ -294,7 +309,17 @@ class DownloadManagerService {
     String? episodeLabel,
     String quality,
     String url,
+    DownloadKind kind,
   ) {
+    if (kind == DownloadKind.update) {
+      final uri = Uri.tryParse(url);
+      final last = uri != null && uri.pathSegments.isNotEmpty
+          ? uri.pathSegments.last
+          : '';
+      if (last.isNotEmpty) {
+        return last.replaceAll(RegExp(r'[^\w.-]+'), '_');
+      }
+    }
     final parts = [
       title,
       if (episodeLabel != null && episodeLabel.isNotEmpty) episodeLabel,
@@ -302,9 +327,10 @@ class DownloadManagerService {
     ].join('_');
     final sanitized =
         parts.replaceAll(RegExp(r'[^\w\u0600-\u06FF.-]+'), '_').trim();
-    final extMatch = RegExp(r'\.(mp4|mkv|avi|mov|webm)(?:\?|$)',
-            caseSensitive: false)
-        .firstMatch(url);
+    final extMatch = RegExp(
+      r'\.(mp4|mkv|avi|mov|webm|apk|exe|zip)(?:\?|$)',
+      caseSensitive: false,
+    ).firstMatch(url);
     final ext = extMatch != null ? extMatch.group(1)!.toLowerCase() : 'mp4';
     return '$sanitized.$ext';
   }

@@ -19,6 +19,7 @@ class AppTheme {
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: AppColors.canvas,
+    focusColor: AppColors.accent.withValues(alpha: 0.25),
     colorScheme: const ColorScheme.dark(
       primary: AppColors.accent,
       onPrimary: AppColors.canvas,
@@ -102,6 +103,12 @@ class AppTheme {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+      ).copyWith(
+        overlayColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused)
+              ? Colors.white.withValues(alpha: 0.22)
+              : null,
+        ),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -119,6 +126,12 @@ class AppTheme {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ).copyWith(
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused)
+              ? const BorderSide(color: AppColors.accent, width: 2)
+              : const BorderSide(color: AppColors.border, width: 1.2),
+        ),
       ),
     ),
     chipTheme: ChipThemeData(

@@ -1151,7 +1151,6 @@ class _SearchScreenState extends State<SearchScreen> {
                   return MovieCard(
                     movie: media,
                     width: double.infinity,
-                    showQuickWatchToggle: true,
                     onTap: () {
                       _recordRecentIfNonEmpty();
                       context.push(

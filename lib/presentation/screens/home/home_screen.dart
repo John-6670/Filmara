@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/services/playback_coordinator.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/episode_utils.dart';
 import '../../../data/models/media/media.dart';
@@ -224,7 +225,6 @@ class _HomeScreenState extends State<HomeScreen> {
                             final media = recommendations[index];
                             return MovieCard(
                               movie: media,
-                              showQuickWatchToggle: true,
                               onTap: () => _openMedia(context, media),
                             );
                           },
@@ -298,7 +298,6 @@ class _HomeScreenState extends State<HomeScreen> {
                               final media = section.items[index];
                               return MovieCard(
                                 movie: media,
-                                showQuickWatchToggle: true,
                                 onTap: () => _openMedia(context, media),
                               );
                             },
@@ -846,13 +845,12 @@ class _ContinueWatchingCard extends StatelessWidget {
                               color: AppColors.accent,
                               size: 24,
                             ),
-                            onPressed: () => context.push(
-                              '/detail?url=${Uri.encodeComponent(progress.mediaUrl)}'
-                              '&title=${Uri.encodeComponent(progress.mediaTitle)}'
-                              '&id=${progress.postId ?? ''}'
-                              '&type=series'
-                              '&autoOpenDownload=true'
-                              '&targetSeason=${Uri.encodeComponent(nextEp.seasonLabel ?? '')}',
+                            onPressed: () =>
+                                PlaybackCoordinator.playNextEpisode(
+                              context,
+                              seriesUrl: progress.mediaUrl,
+                              title: progress.mediaTitle,
+                              postId: progress.postId,
                             ),
                           ),
                       ],

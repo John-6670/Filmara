@@ -1,4 +1,5 @@
 import 'package:filmara/core/utils/quality_utils.dart';
+import 'package:filmara/data/models/media/download_link.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -10,13 +11,46 @@ void main() {
     expect(extractResolutionToken('Unknown Quality'), isNull);
   });
 
-  test('matchPreferredQuality prefers exact match, then token, then first', () {
+  test('matchPreferredQuality follows exact -> lower fallback -> higher fallback ladder', () {
     final options = ['480p WEB-DL', '720p BluRay', '1080p WEB-DL x264'];
 
     expect(matchPreferredQuality(options, '720p BluRay'), '720p BluRay');
     expect(matchPreferredQuality(options, '1080p'), '1080p WEB-DL x264');
-    expect(matchPreferredQuality(options, '4K'), '480p WEB-DL');
+    // 4K (2160p) unavailable -> highest available lower is 1080p
+    expect(matchPreferredQuality(options, '4K'), '1080p WEB-DL x264');
+    // 360p unavailable -> lowest available higher is 480p
+    expect(matchPreferredQuality(options, '360p'), '480p WEB-DL');
     expect(matchPreferredQuality(options, null), '480p WEB-DL');
     expect(matchPreferredQuality([], '1080p'), isNull);
+  });
+
+  test('pickBestLink honors audio type and quality preference', () {
+    const links = [
+      DownloadLink(
+        label: 'sub 1080',
+        quality: '1080p x265',
+        url: 'https://example.com/sub1080.mkv',
+        type: 'subtitle',
+      ),
+      DownloadLink(
+        label: 'dub 720',
+        quality: '720p WEB-DL',
+        url: 'https://example.com/dub720.mkv',
+        type: 'dubbed',
+      ),
+      DownloadLink(
+        label: 'dub 480',
+        quality: '480p',
+        url: 'https://example.com/dub480.mkv',
+        type: 'dubbed',
+      ),
+    ];
+
+    final picked = pickBestLink(
+      links,
+      preferredAudioType: 'دوبله',
+      preferredQuality: '1080p',
+    );
+    expect(picked?.url, 'https://example.com/dub720.mkv');
   });
 }

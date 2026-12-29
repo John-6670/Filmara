@@ -16,6 +16,7 @@ import '../../../data/models/media/media_detail.dart';
 import '../../../data/models/media/series_detail.dart';
 import '../../../providers/app_settings_provider.dart';
 import '../../../providers/download_provider.dart';
+import '../../../providers/player_scan_provider.dart';
 import '../../../providers/user_activity_provider.dart';
 import '../app_snackbar.dart';
 import 'download_link_tile.dart';
@@ -634,15 +635,24 @@ class _DownloadBottomSheetState extends State<DownloadBottomSheet> {
                                             context,
                                             listen: false,
                                           )?.externalPlayer ??
-                                          ExternalPlayerOption.system;
-                                  final launched = await openInExternalPlayer(
+                                          const PlayerChoice.ask();
+                                  final scanned =
+                                      Provider.of<PlayerScanProvider?>(
+                                            context,
+                                            listen: false,
+                                          )?.players ??
+                                          const [];
+                                  final launched =
+                                      await openVideoInExternalPlayer(
+                                    context,
                                     link.url,
-                                    player,
+                                    choice: player,
+                                    scannedPlayers: scanned,
                                   );
                                   if (!launched && context.mounted) {
                                     AppSnackBar.showWarning(
                                       context,
-                                      'پخش‌کننده انتخاب‌شده یافت نشد؛ با انتخاب سیستم باز شد',
+                                      'پخش‌کننده انتخاب‌شده یافت نشد',
                                     );
                                   }
                                 }

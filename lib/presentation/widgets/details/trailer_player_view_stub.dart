@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../core/utils/trailer_diagnostics.dart';
 import 'trailer_playback_controller.dart';
 
 /// Native inline trailer video view backed by `video_player` on
@@ -34,10 +35,11 @@ class TrailerPlayerView extends StatefulWidget {
 }
 
 class _TrailerPlayerViewState extends State<TrailerPlayerView> {
-  static const _headers = <String, String>{
-    'User-Agent':
-        'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-  };
+  Map<String, String> get _headers => <String, String>{
+        'User-Agent': defaultTargetPlatform == TargetPlatform.windows
+            ? 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+            : 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+      };
 
   VideoPlayerController? _vpController;
   bool _initialized = false;
@@ -48,7 +50,8 @@ class _TrailerPlayerViewState extends State<TrailerPlayerView> {
   bool get _isSupportedPlatform =>
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS ||
-      defaultTargetPlatform == TargetPlatform.macOS;
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.windows;
 
   @override
   void initState() {
@@ -79,6 +82,7 @@ class _TrailerPlayerViewState extends State<TrailerPlayerView> {
 
     final uri = Uri.tryParse(widget.url.trim());
     if (uri == null || !(uri.isScheme('http') || uri.isScheme('https'))) {
+      TrailerDiagnostics.record('آدرس تریلر نامعتبر است: ${widget.url}');
       _notifyErrorLater();
       return;
     }
@@ -110,6 +114,7 @@ class _TrailerPlayerViewState extends State<TrailerPlayerView> {
       }
 
       if (!mounted || generation != _initGeneration) return;
+      TrailerDiagnostics.clear();
       setState(() {
         _initialized = true;
       });
@@ -120,6 +125,7 @@ class _TrailerPlayerViewState extends State<TrailerPlayerView> {
       }
     } catch (e) {
       debugPrint('TrailerPlayerView init failed: $e');
+      TrailerDiagnostics.record('خطا در بارگذاری تریلر: $e');
       if (identical(_vpController, controller)) {
         _vpController = null;
       }
@@ -136,6 +142,9 @@ class _TrailerPlayerViewState extends State<TrailerPlayerView> {
     if (controller == null || !mounted) return;
     final value = controller.value;
     if (value.hasError) {
+      TrailerDiagnostics.record(
+        'خطای پخش تریلر: ${value.errorDescription ?? 'unknown'}',
+      );
       if (!_errorNotified) {
         _errorNotified = true;
         widget.onError?.call();

@@ -1,30 +1,29 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/services/activity_transfer_codec.dart';
 import '../../../core/services/app_settings_service.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/quality_utils.dart';
+import '../../../core/utils/trailer_diagnostics.dart';
 import '../../../providers/app_settings_provider.dart';
+import '../../../providers/player_scan_provider.dart';
+import '../../../providers/update_provider.dart';
 import '../../../providers/user_activity_provider.dart';
 import '../../widgets/app_snackbar.dart';
 import '../../widgets/navigation/main_shell.dart';
+import '../../widgets/transfer/transfer_hub_sheet.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  bool get _supportsCameraScanner {
-    if (kIsWeb) return true;
-    return defaultTargetPlatform == TargetPlatform.android ||
-        defaultTargetPlatform == TargetPlatform.iOS ||
-        defaultTargetPlatform == TargetPlatform.macOS;
-  }
-
-  Future<void> _openQrExport(BuildContext context) async {
+  Future<void> _openTransferExport(BuildContext context) async {
     final provider = context.read<UserActivityProvider>();
     final bundle = await provider.exportActivityBundle();
 
@@ -38,12 +37,12 @@ class SettingsScreen extends StatelessWidget {
       return;
     }
 
-    final chunks = ActivityTransferCodec.encodeToQrChunks(bundle);
     final isDesktop =
         MediaQuery.of(context).size.width >= MainShell.desktopBreakpoint;
-    final sheet = _QrExportSheet(
-      bundle: bundle,
-      chunks: chunks,
+    final sheet = TransferHubSheet(
+      exportBundle: bundle,
+      isImport: false,
+      isDialog: isDesktop,
     );
 
     if (isDesktop) {
@@ -53,7 +52,7 @@ class SettingsScreen extends StatelessWidget {
           backgroundColor: Colors.transparent,
           insetPadding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
+            constraints: const BoxConstraints(maxWidth: 500),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(24),
               child: sheet,
@@ -71,12 +70,13 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _openQrImport(BuildContext context) async {
+  Future<void> _openTransferImport(BuildContext context) async {
     final provider = context.read<UserActivityProvider>();
     final isDesktop =
         MediaQuery.of(context).size.width >= MainShell.desktopBreakpoint;
-    final sheet = _QrImportSheet(
-      supportsCamera: _supportsCameraScanner,
+    final sheet = TransferHubSheet(
+      isImport: true,
+      isDialog: isDesktop,
     );
 
     final ActivityBundle? bundle;
@@ -87,7 +87,7 @@ class SettingsScreen extends StatelessWidget {
           backgroundColor: Colors.transparent,
           insetPadding: const EdgeInsets.all(24),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
+            constraints: const BoxConstraints(maxWidth: 500),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(24),
               child: sheet,
@@ -162,87 +162,173 @@ class SettingsScreen extends StatelessWidget {
     BuildContext context,
     AppSettingsProvider settings,
   ) async {
+    final scanProvider =
+        Provider.of<PlayerScanProvider?>(context, listen: false);
     final isDesktop =
         MediaQuery.of(context).size.width >= MainShell.desktopBreakpoint;
 
     Widget buildPickerBody(BuildContext pickerContext, {bool isDialog = false}) {
       return Directionality(
         textDirection: TextDirection.rtl,
-        child: Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: isDialog
-                ? BorderRadius.circular(24)
-                : const BorderRadius.vertical(top: Radius.circular(24)),
-            border: isDialog
-                ? Border.all(color: AppColors.border)
-                : const Border(top: BorderSide(color: AppColors.border)),
-          ),
-          child: SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!isDialog) ...[
-                    Center(
-                      child: Container(
-                        width: 44,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.border,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  const Text(
-                    'انتخاب پخش‌کننده پیش‌فرض',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.inkPrimary,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  for (final option in ExternalPlayerOption.values)
-                    ListTile(
-                      key: ValueKey('player_option_${option.storageValue}'),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      title: Text(
-                        option.labelFa,
-                        style: TextStyle(
-                          color: settings.externalPlayer == option
-                              ? AppColors.accent
-                              : AppColors.inkPrimary,
-                          fontWeight: settings.externalPlayer == option
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                        ),
-                      ),
-                      trailing: settings.externalPlayer == option
-                          ? const Icon(
-                              Icons.check_rounded,
-                              color: AppColors.accent,
-                            )
-                          : null,
-                      onTap: () => Navigator.pop(pickerContext, option),
-                    ),
-                ],
+        child: StatefulBuilder(
+          builder: (ctx, setModalState) {
+            final players = scanProvider?.players ?? const [];
+            final isScanning = scanProvider?.isScanning ?? false;
+            final current = settings.externalPlayer;
+            return Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: isDialog
+                    ? BorderRadius.circular(24)
+                    : const BorderRadius.vertical(top: Radius.circular(24)),
+                border: isDialog
+                    ? Border.all(color: AppColors.border)
+                    : const Border(top: BorderSide(color: AppColors.border)),
               ),
-            ),
-          ),
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (!isDialog) ...[
+                        Center(
+                          child: Container(
+                            width: 44,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: AppColors.border,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'انتخاب پخش‌کننده پیش‌فرض',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.inkPrimary,
+                              ),
+                            ),
+                          ),
+                          if (scanProvider != null)
+                            IconButton(
+                              tooltip: 'اسکن مجدد',
+                              onPressed: isScanning
+                                  ? null
+                                  : () async {
+                                      setModalState(() {});
+                                      await scanProvider.scan();
+                                      if (ctx.mounted) setModalState(() {});
+                                    },
+                              icon: isScanning
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: AppColors.accent,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.refresh_rounded,
+                                      color: AppColors.accent,
+                                    ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ListTile(
+                        key: const ValueKey('player_option_ask'),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        leading: const Icon(
+                          Icons.help_outline_rounded,
+                          color: AppColors.inkSecondary,
+                        ),
+                        title: Text(
+                          const PlayerChoice.ask().label,
+                          style: TextStyle(
+                            color: current.isAsk
+                                ? AppColors.accent
+                                : AppColors.inkPrimary,
+                            fontWeight: current.isAsk
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        trailing: current.isAsk
+                            ? const Icon(
+                                Icons.check_rounded,
+                                color: AppColors.accent,
+                              )
+                            : null,
+                        onTap: () => Navigator.pop(
+                          pickerContext,
+                          const PlayerChoice.ask(),
+                        ),
+                      ),
+                      for (final p in players)
+                        ListTile(
+                          key: ValueKey('player_option_${p.id}'),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          leading: _PlayerIcon(iconBase64: p.iconBase64),
+                          title: Text(
+                            p.label,
+                            style: TextStyle(
+                              color: current.id == p.id
+                                  ? AppColors.accent
+                                  : AppColors.inkPrimary,
+                              fontWeight: current.id == p.id
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                          trailing: current.id == p.id
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  color: AppColors.accent,
+                                )
+                              : null,
+                          onTap: () => Navigator.pop(
+                            pickerContext,
+                            PlayerChoice.package(p.id, label: p.label),
+                          ),
+                        ),
+                      if (players.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: Text(
+                            'پخش‌کننده ویدیویی در این دستگاه شناسایی نشد.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: AppColors.inkSecondary,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         ),
       );
     }
 
-    final ExternalPlayerOption? chosen;
+    final PlayerChoice? chosen;
     if (isDesktop) {
-      chosen = await showDialog<ExternalPlayerOption>(
+      chosen = await showDialog<PlayerChoice>(
         context: context,
         builder: (dialogContext) => Dialog(
           backgroundColor: Colors.transparent,
@@ -254,7 +340,7 @@ class SettingsScreen extends StatelessWidget {
         ),
       );
     } else {
-      chosen = await showModalBottomSheet<ExternalPlayerOption>(
+      chosen = await showModalBottomSheet<PlayerChoice>(
         context: context,
         backgroundColor: Colors.transparent,
         builder: (sheetContext) => buildPickerBody(sheetContext),
@@ -265,14 +351,156 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _openQualityPicker(
+    BuildContext context,
+    AppSettingsProvider settings,
+  ) async {
+    final options = <String?>[null, ...knownQualities];
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: AppColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'کیفیت ترجیحی',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.inkPrimary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                for (final q in options)
+                  ListTile(
+                    key: ValueKey('quality_option_${q ?? 'auto'}'),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    title: Text(q ?? 'خودکار (اولین گزینه)'),
+                    trailing: settings.preferredQuality == q
+                        ? const Icon(
+                            Icons.check_rounded,
+                            color: AppColors.accent,
+                          )
+                        : null,
+                    onTap: () => Navigator.pop(sheetContext, q ?? '__clear__'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (chosen != null) {
+      await settings.setPreferredQuality(chosen == '__clear__' ? null : chosen);
+    }
+  }
+
+  Future<void> _openBackKeyCaptureDialog(
+    BuildContext context,
+    AppSettingsProvider settings,
+  ) async {
+    final focusNode = FocusNode();
+    BackKeyBinding? captured;
+
+    final result = await showDialog<BackKeyBinding?>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: StatefulBuilder(
+          builder: (ctx, setStateDialog) => KeyboardListener(
+            focusNode: focusNode,
+            autofocus: true,
+            onKeyEvent: (event) {
+              if (event is! KeyDownEvent) return;
+              final key = event.logicalKey;
+              if (key == LogicalKeyboardKey.controlLeft ||
+                  key == LogicalKeyboardKey.controlRight ||
+                  key == LogicalKeyboardKey.shiftLeft ||
+                  key == LogicalKeyboardKey.shiftRight ||
+                  key == LogicalKeyboardKey.altLeft ||
+                  key == LogicalKeyboardKey.altRight ||
+                  key == LogicalKeyboardKey.metaLeft ||
+                  key == LogicalKeyboardKey.metaRight) {
+                return;
+              }
+              final ctrl = HardwareKeyboard.instance.isControlPressed;
+              final alt = HardwareKeyboard.instance.isAltPressed;
+              final shift = HardwareKeyboard.instance.isShiftPressed;
+              final meta = HardwareKeyboard.instance.isMetaPressed;
+              setStateDialog(() {
+                captured = BackKeyBinding(
+                  keyId: key.keyId,
+                  control: ctrl,
+                  alt: alt,
+                  shift: shift,
+                  meta: meta,
+                  label: BackKeyBinding.formatLabel(
+                    key,
+                    control: ctrl,
+                    alt: alt,
+                    shift: shift,
+                    meta: meta,
+                  ),
+                );
+              });
+            },
+            child: AlertDialog(
+              backgroundColor: AppColors.surfaceElevated,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: AppColors.border),
+              ),
+              title: const Text('کلید بازگشت سفارشی'),
+              content: Text(
+                captured != null
+                    ? 'کلید انتخاب‌شده: ${captured!.label}'
+                    : 'کلید یا ترکیب کلید دلخواه خود را فشار دهید...',
+                textAlign: TextAlign.center,
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, null),
+                  child: const Text('انصراف'),
+                ),
+                FilledButton(
+                  onPressed: captured == null
+                      ? null
+                      : () => Navigator.pop(dialogContext, captured),
+                  child: const Text('ذخیره'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    focusNode.dispose();
+    if (result != null) {
+      await settings.setBackKeyBinding(result);
+    }
+  }
+
   Widget _buildPlaybackSection(
     BuildContext context,
     AppSettingsProvider settings,
   ) {
+    final isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionTitle(title: 'پخش و نمایش'),
+        const _SectionTitle(title: 'پخش و دانلود'),
         const SizedBox(height: 10),
         Container(
           decoration: BoxDecoration(
@@ -283,6 +511,98 @@ class SettingsScreen extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'حالت پیش‌فرض ادامه تماشا',
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.inkPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SegmentedButton<DefaultPlayMode>(
+                      key: const ValueKey('settings_default_play_mode'),
+                      segments: const [
+                        ButtonSegment(
+                          value: DefaultPlayMode.play,
+                          icon: Icon(Icons.play_arrow_rounded, size: 18),
+                          label: Text('پخش'),
+                        ),
+                        ButtonSegment(
+                          value: DefaultPlayMode.download,
+                          icon: Icon(Icons.download_rounded, size: 18),
+                          label: Text('دانلود'),
+                        ),
+                      ],
+                      selected: {settings.defaultPlayMode},
+                      onSelectionChanged: (set) =>
+                          settings.setDefaultPlayMode(set.first),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                key: const ValueKey('settings_preferred_quality'),
+                leading: const Icon(
+                  Icons.high_quality_rounded,
+                  color: AppColors.accent,
+                ),
+                title: const Text(
+                  'کیفیت ترجیحی',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  settings.preferredQuality ?? 'خودکار',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.inkSecondary,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_left_rounded,
+                  color: AppColors.inkSecondary,
+                ),
+                onTap: () => _openQualityPicker(context, settings),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                key: const ValueKey('settings_external_player'),
+                leading: const Icon(
+                  Icons.play_circle_outline_rounded,
+                  color: AppColors.accent,
+                ),
+                title: const Text(
+                  'پخش‌کننده پیش‌فرض',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  settings.externalPlayer.label,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.inkSecondary,
+                  ),
+                ),
+                trailing: const Icon(
+                  Icons.chevron_left_rounded,
+                  color: AppColors.inkSecondary,
+                ),
+                onTap: () => _openPlayerPicker(context, settings),
+              ),
+              const Divider(height: 1, indent: 16, endIndent: 16),
               SwitchListTile(
                 key: const ValueKey('settings_auto_stream_trailer'),
                 value: settings.autoStreamTrailer,
@@ -301,20 +621,18 @@ class SettingsScreen extends StatelessWidget {
                   ),
                 ),
                 subtitle: const Text(
-                  'پخش خودکار پیش‌نمایش در پس‌زمینه صفحه جزئیات فیلم و سریال',
+                  'در صفحه جزئیات، تریلر به صورت خودکار پخش شود',
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     color: AppColors.inkSecondary,
                   ),
                 ),
               ),
-              const Divider(height: 1, color: AppColors.border),
+              const Divider(height: 1, indent: 16, endIndent: 16),
               SwitchListTile(
                 key: const ValueKey('settings_trailer_start_muted'),
                 value: settings.trailerStartMuted,
-                onChanged: settings.autoStreamTrailer
-                    ? settings.setTrailerStartMuted
-                    : null,
+                onChanged: settings.setTrailerStartMuted,
                 activeThumbColor: AppColors.accent,
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
@@ -328,25 +646,50 @@ class SettingsScreen extends StatelessWidget {
                     color: AppColors.inkPrimary,
                   ),
                 ),
+                subtitle: const Text(
+                  'تریلرها ابتدا بدون صدا پخش شوند',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.inkSecondary,
+                  ),
+                ),
               ),
-              const Divider(height: 1, color: AppColors.border),
-              _SettingsTile(
-                key: const ValueKey('settings_external_player'),
-                icon: Icons.play_circle_outline_rounded,
-                iconColor: AppColors.accent,
-                title: 'پخش‌کننده پیش‌فرض',
-                subtitle: settings.externalPlayer.labelFa,
-                onTap: () => _openPlayerPicker(context, settings),
-              ),
-              const Divider(height: 1, color: AppColors.border),
-              _SettingsTile(
-                key: const ValueKey('settings_downloads_page'),
-                icon: Icons.download_rounded,
-                iconColor: AppColors.watched,
-                title: 'مدیریت دانلودها',
-                subtitle: 'مشاهده فایل‌های در حال دانلود و تکمیل‌شده',
-                onTap: () => context.push('/downloads'),
-              ),
+              if (isWindows) ...[
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                ListTile(
+                  key: const ValueKey('settings_back_key_binding'),
+                  leading: const Icon(
+                    Icons.keyboard_return_rounded,
+                    color: AppColors.accent,
+                  ),
+                  title: const Text(
+                    'کلید بازگشت سفارشی',
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.inkPrimary,
+                    ),
+                  ),
+                  subtitle: Text(
+                    settings.backKeyBinding?.label ?? 'تنظیم نشده (Esc / Ctrl+←)',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.inkSecondary,
+                    ),
+                  ),
+                  trailing: settings.backKeyBinding != null
+                      ? IconButton(
+                          tooltip: 'بازنشانی',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => settings.setBackKeyBinding(null),
+                        )
+                      : const Icon(
+                          Icons.chevron_left_rounded,
+                          color: AppColors.inkSecondary,
+                        ),
+                  onTap: () => _openBackKeyCaptureDialog(context, settings),
+                ),
+              ],
             ],
           ),
         ),
@@ -354,11 +697,21 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildQrTransferSection(BuildContext context) {
+  Widget _buildUpdateSection(
+    BuildContext context,
+    AppSettingsProvider settings,
+  ) {
+    final updateProvider = Provider.of<UpdateProvider?>(context);
+    final rel = updateProvider?.latestRelease;
+    final hasUpdate = updateProvider?.hasUpdate ?? false;
+    final ready = updateProvider?.isReadyToInstall ?? false;
+    final downloading = updateProvider?.isDownloading ?? false;
+    final checking = updateProvider?.isChecking ?? false;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionTitle(title: 'انتقال فعالیت‌ها (کد QR)'),
+        const _SectionTitle(title: 'به‌روزرسانی'),
         const SizedBox(height: 10),
         Container(
           decoration: BoxDecoration(
@@ -369,23 +722,109 @@ class SettingsScreen extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Column(
             children: [
-              _SettingsTile(
-                key: const ValueKey('settings_export_qr'),
-                icon: Icons.qr_code_2_rounded,
-                iconColor: AppColors.accent,
-                title: 'خروجی با کد QR',
-                subtitle: 'ساخت کد QR برای انتقال تاریخچه به دستگاه دیگر',
-                onTap: () => _openQrExport(context),
+              SwitchListTile(
+                key: const ValueKey('settings_auto_download_updates'),
+                value: settings.autoDownloadUpdates,
+                onChanged: settings.setAutoDownloadUpdates,
+                activeThumbColor: AppColors.accent,
+                title: const Text(
+                  'دانلود خودکار نسخه جدید',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.inkPrimary,
+                  ),
+                ),
+                subtitle: const Text(
+                  'در صورت انتشار نسخه جدید، خودکار دانلود شود',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.inkSecondary,
+                  ),
+                ),
               ),
-              const Divider(height: 1, color: AppColors.border),
-              _SettingsTile(
-                key: const ValueKey('settings_import_qr'),
-                icon: Icons.qr_code_scanner_rounded,
-                iconColor: AppColors.watched,
-                title: 'ورود با کد QR',
-                subtitle: 'افزودن موارد جدید بدون بازنویسی فعالیت‌های فعلی',
-                onTap: () => _openQrImport(context),
-              ),
+              if (updateProvider != null) ...[
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (downloading) ...[
+                        LinearProgressIndicator(
+                          value: updateProvider.downloadProgress,
+                          color: AppColors.accent,
+                          backgroundColor: AppColors.surfaceElevated,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (updateProvider.statusMessage != null) ...[
+                        Text(
+                          updateProvider.statusMessage!,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.inkSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (hasUpdate && rel != null && rel.body.isNotEmpty) ...[
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.surfaceElevated,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            rel.body,
+                            maxLines: 5,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.inkSecondary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      FilledButton.icon(
+                        key: const ValueKey('settings_check_update_button'),
+                        onPressed: checking || downloading
+                            ? null
+                            : ready
+                                ? updateProvider.installUpdate
+                                : hasUpdate
+                                    ? updateProvider.downloadUpdate
+                                    : () => updateProvider.checkForUpdates(
+                                          force: true,
+                                        ),
+                        icon: checking
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Icon(
+                                ready
+                                    ? Icons.install_mobile_rounded
+                                    : hasUpdate
+                                        ? Icons.download_rounded
+                                        : Icons.refresh_rounded,
+                              ),
+                        label: Text(
+                          ready
+                              ? 'نصب نسخه ${rel?.version ?? ''}'
+                              : hasUpdate
+                                  ? 'دانلود نسخه ${rel?.version ?? ''}'
+                                  : 'بررسی نسخه جدید',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -393,70 +832,58 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildDataManagementSection(BuildContext context, int totalTracked) {
+  Widget _buildTransferSection(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionTitle(title: 'مدیریت داده‌ها'),
+        const _SectionTitle(title: 'انتقال اطلاعات'),
         const SizedBox(height: 10),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: AppColors.danger.withValues(alpha: 0.35),
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: _SettingsTile(
-            key: const ValueKey('settings_erase_all'),
-            icon: Icons.delete_forever_rounded,
-            iconColor: AppColors.danger,
-            title: 'پاک کردن تمام تاریخچه و فعالیت‌ها',
-            titleColor: AppColors.danger,
-            subtitle: totalTracked > 0
-                ? 'حذف $totalTracked مورد ثبت‌شده (دیده شده‌ها، لیست تماشا، علاقه‌مندی‌ها)'
-                : 'در حال حاضر موردی ثبت نشده است',
-            onTap: () => _confirmEraseAll(context),
-          ),
+        _SettingsTile(
+          key: const ValueKey('settings_export_qr'),
+          icon: Icons.upload_rounded,
+          iconColor: AppColors.accent,
+          title: 'ارسال فعالیت‌ها (QR / Wi-Fi / فایل)',
+          subtitle: 'انتقال فیلم‌ها، قسمت‌های دیده‌شده، لیست تماشا و علاقه‌مندی‌ها',
+          onTap: () => _openTransferExport(context),
+        ),
+        const SizedBox(height: 10),
+        _SettingsTile(
+          key: const ValueKey('settings_import_qr'),
+          icon: Icons.download_rounded,
+          iconColor: AppColors.watched,
+          title: 'دریافت فعالیت‌ها (QR / Wi-Fi / فایل)',
+          subtitle: 'دریافت از دستگاه دیگر و ادغام خودکار بدون حذف موارد قبلی',
+          onTap: () => _openTransferImport(context),
+        ),
+        const SizedBox(height: 10),
+        _SettingsTile(
+          key: const ValueKey('settings_downloads_tile'),
+          icon: Icons.download_for_offline_outlined,
+          iconColor: AppColors.accent,
+          title: 'مدیریت دانلودها',
+          subtitle: 'مشاهده، توقف و پخش فایل‌های دانلودشده درون برنامه',
+          onTap: () => context.push('/downloads'),
         ),
       ],
     );
   }
 
-  Widget _buildPrivacyNote() {
-    return const Padding(
-      padding: EdgeInsets.symmetric(horizontal: 6),
-      child: Text(
-        'تمامی داده‌های شما به صورت آفلاین روی دستگاه ذخیره می‌شوند. هنگام ورود با کد QR، موارد تکراری بازنویسی نمی‌شوند و فقط موارد جدید اضافه خواهند شد.',
-        style: TextStyle(
-          fontSize: 12.5,
-          color: AppColors.inkSecondary,
-          height: 1.6,
+  Widget _buildDangerSection(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionTitle(title: 'حریم خصوصی و داده‌ها'),
+        const SizedBox(height: 10),
+        _SettingsTile(
+          key: const ValueKey('settings_erase_all'),
+          icon: Icons.delete_forever_rounded,
+          iconColor: AppColors.danger,
+          title: 'پاک کردن تمام فعالیت‌ها',
+          titleColor: AppColors.danger,
+          subtitle: 'حذف دائمی تاریخچه تماشا، لیست تماشا و علاقه‌مندی‌ها',
+          onTap: () => _confirmEraseAll(context),
         ),
-      ),
-    );
-  }
-
-  Widget _buildVersionPill() {
-    return Center(
-      child: Container(
-        key: const ValueKey('settings_version_label'),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: const Text(
-          'فیلم آرا • نسخه V3',
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.inkSecondary,
-          ),
-        ),
-      ),
+      ],
     );
   }
 
@@ -464,11 +891,8 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDesktop =
         MediaQuery.of(context).size.width >= MainShell.desktopBreakpoint;
-    final activity = context.watch<UserActivityProvider>();
     final settings = Provider.of<AppSettingsProvider?>(context);
-    final totalTracked = activity.watchedHistory.length +
-        activity.watchlist.length +
-        activity.favorites.length;
+    final trailerError = TrailerDiagnostics.lastError;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -477,109 +901,140 @@ class SettingsScreen extends StatelessWidget {
         appBar: AppBar(
           backgroundColor: AppColors.canvas,
           title: const Text('تنظیمات'),
-          centerTitle: !isDesktop,
         ),
-        body: isDesktop
-            ? SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(32, 20, 32, 40),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: settings != null ? 1000 : 640,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (settings != null)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                flex: 6,
-                                child: _buildPlaybackSection(context, settings),
-                              ),
-                              const SizedBox(width: 24),
-                              Expanded(
-                                flex: 5,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    _buildQrTransferSection(context),
-                                    const SizedBox(height: 24),
-                                    _buildDataManagementSection(
-                                      context,
-                                      totalTracked,
-                                    ),
-                                    const SizedBox(height: 18),
-                                    _buildPrivacyNote(),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          )
-                        else ...[
-                          _buildQrTransferSection(context),
-                          const SizedBox(height: 24),
-                          _buildDataManagementSection(context, totalTracked),
-                          const SizedBox(height: 18),
-                          _buildPrivacyNote(),
-                        ],
-                        const SizedBox(height: 32),
-                        _buildVersionPill(),
-                      ],
-                    ),
-                  ),
-                ),
-              )
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-                children: [
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: isDesktop ? 880 : 680),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                isDesktop ? 28 : 16,
+                16,
+                isDesktop ? 28 : 16,
+                32,
+              ),
+              children: [
+                if (isDesktop && settings != null)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildPlaybackSection(context, settings),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildTransferSection(context),
+                            const SizedBox(height: 24),
+                            _buildUpdateSection(context, settings),
+                            const SizedBox(height: 24),
+                            _buildDangerSection(context),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                else ...[
                   if (settings != null) ...[
                     _buildPlaybackSection(context, settings),
                     const SizedBox(height: 24),
+                    _buildUpdateSection(context, settings),
+                    const SizedBox(height: 24),
                   ],
-                  _buildQrTransferSection(context),
+                  _buildTransferSection(context),
                   const SizedBox(height: 24),
-                  _buildDataManagementSection(context, totalTracked),
-                  const SizedBox(height: 20),
-                  _buildPrivacyNote(),
-                  const SizedBox(height: 28),
-                  _buildVersionPill(),
+                  _buildDangerSection(context),
                 ],
-              ),
+                if (trailerError != null) ...[
+                  const SizedBox(height: 24),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Text(
+                      'عیب‌یابی تریلر: $trailerError',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.inkSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 28),
+                const Center(
+                  child: Text(
+                    'Filmara V${AppConstants.appVersion}+${AppConstants.appBuildNumber}',
+                    key: ValueKey('settings_version_label'),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.inkSecondary,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
+    );
+  }
+}
+
+class _PlayerIcon extends StatelessWidget {
+  final String? iconBase64;
+  const _PlayerIcon({this.iconBase64});
+
+  @override
+  Widget build(BuildContext context) {
+    if (iconBase64 != null && iconBase64!.isNotEmpty) {
+      try {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.memory(
+            base64Decode(iconBase64!),
+            width: 28,
+            height: 28,
+            fit: BoxFit.cover,
+          ),
+        );
+      } catch (_) {}
+    }
+    return const Icon(
+      Icons.play_circle_outline_rounded,
+      color: AppColors.accent,
+      size: 26,
     );
   }
 }
 
 class _SectionTitle extends StatelessWidget {
   final String title;
-
   const _SectionTitle({required this.title});
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 16,
-          decoration: BoxDecoration(
-            color: AppColors.accent,
-            borderRadius: BorderRadius.circular(4),
-          ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: AppColors.inkSecondary,
         ),
-        const SizedBox(width: 8),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: AppColors.inkPrimary,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -604,404 +1059,58 @@ class _SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      leading: Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: iconColor.withValues(alpha: 0.14),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(icon, color: iconColor, size: 22),
-      ),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontSize: 14.5,
-          fontWeight: FontWeight.w700,
-          color: titleColor ?? AppColors.inkPrimary,
-        ),
-      ),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 2),
-        child: Text(
-          subtitle,
-          style: const TextStyle(
-            fontSize: 12,
-            color: AppColors.inkSecondary,
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        focusColor: AppColors.accent.withValues(alpha: 0.2),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppColors.border),
           ),
-        ),
-      ),
-      trailing: const Icon(
-        Icons.chevron_left_rounded,
-        color: AppColors.inkSecondary,
-      ),
-    );
-  }
-}
-
-class _QrExportSheet extends StatefulWidget {
-  final ActivityBundle bundle;
-  final List<String> chunks;
-
-  const _QrExportSheet({
-    required this.bundle,
-    required this.chunks,
-  });
-
-  @override
-  State<_QrExportSheet> createState() => _QrExportSheetState();
-}
-
-class _QrExportSheetState extends State<_QrExportSheet> {
-  int _currentIndex = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    final total = widget.chunks.length;
-    final currentData = widget.chunks[_currentIndex];
-
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                const SizedBox(height: 18),
-                const Text(
-                  'خروجی فعالیت‌ها با کد QR',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.inkPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${widget.bundle.watched.length} تماشا شده • ${widget.bundle.watchlist.length} لیست تماشا • ${widget.bundle.favorites.length} علاقه‌مندی',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.inkSecondary,
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // White QR frame for optimal scanning contrast
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: QrImageView(
-                    data: currentData,
-                    version: QrVersions.auto,
-                    size: 240,
-                    backgroundColor: Colors.white,
-                    errorCorrectionLevel: QrErrorCorrectLevel.L,
-                  ),
-                ),
-
-                if (total > 1) ...[
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        onPressed: _currentIndex > 0
-                            ? () => setState(() => _currentIndex--)
-                            : null,
-                        icon: const Icon(Icons.chevron_right_rounded),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.accentSoft,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'کد ${_currentIndex + 1} از $total',
-                          style: const TextStyle(
-                            color: AppColors.accent,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: _currentIndex < total - 1
-                            ? () => setState(() => _currentIndex++)
-                            : null,
-                        icon: const Icon(Icons.chevron_left_rounded),
-                      ),
-                    ],
-                  ),
-                ],
-
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      Clipboard.setData(
-                        ClipboardData(text: widget.chunks.join('\n')),
-                      );
-                      AppSnackBar.showInfo(
-                        context,
-                        'کد پشتیبان کپی شد',
-                        duration: const Duration(seconds: 2),
-                      );
-                    },
-                    icon: const Icon(Icons.copy_rounded, size: 18),
-                    label: const Text('کپی کد پشتیبان'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QrImportSheet extends StatefulWidget {
-  final bool supportsCamera;
-
-  const _QrImportSheet({required this.supportsCamera});
-
-  @override
-  State<_QrImportSheet> createState() => _QrImportSheetState();
-}
-
-class _QrImportSheetState extends State<_QrImportSheet> {
-  final Map<int, String> _scannedChunks = {};
-  int? _expectedTotal;
-  bool _completed = false;
-  String? _statusMessage;
-
-  void _onBarcodeDetect(BarcodeCapture capture) {
-    if (_completed) return;
-    for (final barcode in capture.barcodes) {
-      final raw = barcode.rawValue;
-      if (raw == null || raw.isEmpty) continue;
-
-      final parsed = ActivityTransferCodec.parseChunk(raw);
-      if (parsed == null) continue;
-
-      if (_expectedTotal != null && parsed.total != _expectedTotal) {
-        setState(() {
-          _scannedChunks.clear();
-          _expectedTotal = parsed.total;
-        });
-      } else {
-        _expectedTotal ??= parsed.total;
-      }
-
-      if (_scannedChunks.containsKey(parsed.index)) continue;
-
-      setState(() {
-        _scannedChunks[parsed.index] = parsed.data;
-        _statusMessage =
-            'اسکن شده: ${_scannedChunks.length} از $_expectedTotal';
-      });
-
-      if (_scannedChunks.length == _expectedTotal) {
-        try {
-          final bundle = ActivityTransferCodec.decodeFromChunks(
-            _scannedChunks,
-            _expectedTotal!,
-          );
-          _completed = true;
-          if (mounted) Navigator.of(context).pop(bundle);
-        } catch (e) {
-          setState(() {
-            _statusMessage = 'خطا در خواندن کد QR. دوباره تلاش کنید.';
-            _scannedChunks.clear();
-            _expectedTotal = null;
-          });
-        }
-        return;
-      }
-    }
-  }
-
-  Future<void> _openManualPasteDialog() async {
-    final controller = TextEditingController();
-    final bundle = await showDialog<ActivityBundle>(
-      context: context,
-      builder: (dialogContext) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          backgroundColor: AppColors.surfaceElevated,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: AppColors.border),
-          ),
-          title: const Text('ورود دستی کد پشتیبان'),
-          content: TextField(
-            controller: controller,
-            maxLines: 5,
-            style: const TextStyle(
-              color: AppColors.inkPrimary,
-              fontSize: 12.5,
-            ),
-            decoration: const InputDecoration(
-              hintText: 'کد FMR1|1/1|... را اینجا جای‌گذاری کنید',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('انصراف'),
-            ),
-            FilledButton(
-              onPressed: () {
-                try {
-                  final decoded =
-                      ActivityTransferCodec.decodeFromText(controller.text);
-                  Navigator.pop(dialogContext, decoded);
-                } catch (e) {
-                  AppSnackBar.showError(
-                    dialogContext,
-                    'کد پشتیبان نامعتبر است',
-                  );
-                }
-              },
-              child: const Text('افزودن'),
-            ),
-          ],
-        ),
-      ),
-    );
-    controller.dispose();
-
-    if (bundle != null && mounted) {
-      Navigator.of(context).pop(bundle);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Container(
-        decoration: const BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border(top: BorderSide(color: AppColors.border)),
-        ),
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'ورود فعالیت‌ها با کد QR',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.inkPrimary,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _statusMessage ??
-                      (widget.supportsCamera
-                          ? 'دوربین را روی کد QR دستگاه مبدا بگیرید'
-                          : 'اسکن دوربین روی ویندوز فعال نیست؛ از کد پشتیبان استفاده کنید'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    color: AppColors.inkSecondary,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                if (widget.supportsCamera)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: Container(
-                      width: 260,
-                      height: 260,
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.accent, width: 2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: MobileScanner(
-                        onDetect: _onBarcodeDetect,
+                child: Icon(icon, color: iconColor, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: titleColor ?? AppColors.inkPrimary,
                       ),
                     ),
-                  )
-                else
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 28),
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceElevated,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: AppColors.border),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.inkSecondary,
+                      ),
                     ),
-                    child: const Column(
-                      children: [
-                        Icon(
-                          Icons.qr_code_rounded,
-                          size: 56,
-                          color: AppColors.accent,
-                        ),
-                        SizedBox(height: 10),
-                        Text(
-                          'برای ورود داده روی ویندوز، کد کپی‌شده را وارد کنید',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.inkSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: _openManualPasteDialog,
-                    icon: const Icon(Icons.paste_rounded, size: 18),
-                    label: const Text('ورود دستی کد پشتیبان'),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const Icon(
+                Icons.chevron_left_rounded,
+                color: AppColors.inkSecondary,
+              ),
+            ],
           ),
         ),
       ),
