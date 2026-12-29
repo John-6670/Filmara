@@ -8,7 +8,7 @@
 
 ![Version](https://img.shields.io/badge/version-3.1.0%2B5-E5A93C?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-Material%203-02569B?style=flat-square&logo=flutter&logoColor=white)
-![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20iOS-34C77B?style=flat-square)
+![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Android%20TV%20%7C%20Quest%203%2F3S%20%7C%20Windows%20%7C%20iOS-34C77B?style=flat-square)
 
 [فارسی](README.md) | **English**
 
@@ -48,6 +48,8 @@ All movie and series metadata, details, and download links in Filmara are fetche
 ## Supported Platforms
 
 - **Android** (min SDK 24)
+- **Android TV** (`LEANBACK_LAUNCHER` banner & D-pad friendly layout)
+- **Meta Quest 3/3S** (sideloadable as a resizable 2D panel app)
 - **Windows** (responsive desktop window)
 - **iOS** (unsigned `.ipa`, installable via sideloading tools)
 
@@ -97,6 +99,8 @@ Download the latest release of **Filmara** for your platform from the table belo
 | System | Download |
 | :--- | :--- |
 | **Android** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-Universal.apk) <br> [![APK ARMv8](https://img.shields.io/badge/APK-ARMv8-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-Armv8a.apk) |
+| **Android TV** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-Universal.apk) |
+| **Quest 3/3S** | [![APK ARMv8](https://img.shields.io/badge/APK-ARMv8-0467DF?style=flat-square&logo=meta&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-Armv8a.apk) |
 | **Windows** | [![Setup x64](https://img.shields.io/badge/Setup-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-windows-x64-setup.exe) <br> [![Portable x64](https://img.shields.io/badge/Portable-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-windows-x64-portable.zip) |
 | **iOS** | [![IPA Unsigned](https://img.shields.io/badge/IPA-Unsigned-333333?style=flat-square&logo=apple&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-iOS-unsigned.ipa) |
 
