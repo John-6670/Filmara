@@ -6,7 +6,7 @@
 
 **A cross-platform Flutter app for discovering movies & series, managing downloads, and tracking watch activity**
 
-![Version](https://img.shields.io/badge/version-3.0.0%2B4-E5A93C?style=flat-square)
+![Version](https://img.shields.io/badge/version-3.1.0%2B5-E5A93C?style=flat-square)
 ![Flutter](https://img.shields.io/badge/Flutter-Material%203-02569B?style=flat-square&logo=flutter&logoColor=white)
 ![Platforms](https://img.shields.io/badge/platforms-Android%20%7C%20Windows%20%7C%20iOS-34C77B?style=flat-square)
 
@@ -28,9 +28,13 @@
 - **Rich Detail Pages:** Synopsis, genres, cast & crew, similar titles, media badges, and download links grouped by season and quality.
 - **Inline Trailer Playback:** Built-in preview and fullscreen trailer player with configurable autoplay and start-muted preferences.
 - **Cast & Crew Pages:** Dedicated person detail screen showcasing profiles and related titles.
-- **Built-in Download Manager:** Track download progress with pause, resume, delete, and direct playback via your chosen player (System default, `KMPlayer`, `VLC`, or `MX Player`).
+- **Download Manager & Smart External Players:** Track download progress with pause, resume, delete, and automatic player discovery on Android & Windows (`VLC`, `MPC-HC`, `MPC-BE`, `PotPlayer`, `KMPlayer`, `mpv`, and `Windows Media Player (Legacy)`), configurable default play/download mode, next-episode resolver, and preferred quality selection (silently prioritizing 10-bit encodes).
 - **Offline Activity Tracking & Insights:** Track watched movies and individual series episodes with progress bars, watchlist, favorites, and **Watch Insights** (estimated watch time, top genres, monthly activity, and average series completion rate).
-- **Offline QR Transfer:** Export and import activity bundles via QR codes (camera scanning on mobile, manual backup text code on Windows). Imports merge non-destructively without overwriting existing entries.
+- **Offline Transfer Hub (QR, Wi-Fi & File):**
+  - Compact **`FMR3`** no-cover QR format (**Base45 + zlib level 9**) using **ISO/IEC 18004 QR Version 40 Level-L Alphanumeric** — fitting hundreds of tracked titles or thousands of episodes in a single QR code, with automatic animated multi-frame QR fallback for larger libraries.
+  - **Windows webcam QR scanning** with webcam compatibility check, permission prompt, and multi-webcam switcher (alongside mobile camera scanning).
+  - Direct **local Wi-Fi (LAN)** transfer and **`.filmara` backup file** / text export & import. Imports merge non-destructively without overwriting existing entries.
+- **In-App Update Checker & Installer:** Automatic and manual update checks via GitHub Releases with ABI/platform asset selection, **SHA-256** integrity verification, and native Android APK / Windows installer handoff.
 - **Local Caching:** Hive-backed local cache for fast repeat loads.
 - **Keyboard Shortcuts (Desktop):**
   - `Ctrl+K` or `/`: Open search
@@ -56,8 +60,8 @@ All movie and series metadata, details, and download links in Filmara are fetche
 | Routing | `go_router` |
 | Networking & HTML Parsing | `dio`, `html` |
 | Local Storage & Caching | `hive`, `hive_flutter`, `cached_network_image` |
-| Video & External Players | `video_player`, `url_launcher`, `android_intent_plus` |
-| Offline Transfer (QR) | `qr_flutter`, `mobile_scanner`, `archive` |
+| Video & External Players | `video_player`, `video_player_win`, `url_launcher`, `android_intent_plus` |
+| Offline Transfer (QR / LAN / File) | `qr_flutter`, `mobile_scanner`, `camera_windows`, `zxing2`, `image`, `archive` |
 | Desktop & UI | `window_manager`, `shimmer` |
 
 ## Architecture
@@ -70,6 +74,7 @@ lib/
 │   ├── constants/        # App constants and taxonomy definitions
 │   ├── exceptions/       # Custom exception types
 │   ├── network/          # Dio-based HTTP client
+│   ├── platform/         # Native platform bridge (Android & Windows)
 │   ├── routes/           # GoRouter configuration
 │   ├── services/         # Cache, settings, downloads, QR transfer, and parsers
 │   ├── theme/            # Obsidian Cinema dark theme
@@ -91,9 +96,9 @@ Download the latest release of **Filmara** for your platform from the table belo
 
 | System | Download |
 | :--- | :--- |
-| **Android** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Universal.apk) <br> [![APK ARMv8](https://img.shields.io/badge/APK-ARMv8-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-V3-Armv8a.apk) |
-| **Windows** | [![Setup x64](https://img.shields.io/badge/Setup-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-3.0.0-windows-x64-setup.exe) <br> [![Portable x64](https://img.shields.io/badge/Portable-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-3.0.0-windows-x64-portable.zip) |
-| **iOS** | [![IPA Unsigned](https://img.shields.io/badge/IPA-Unsigned-333333?style=flat-square&logo=apple&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.0.0/Filmara-v3.0.0-iOS-unsigned.ipa) |
+| **Android** | [![APK Universal](https://img.shields.io/badge/APK-Universal-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-Universal.apk) <br> [![APK ARMv8](https://img.shields.io/badge/APK-ARMv8-2E7D32?style=flat-square&logo=android&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-Armv8a.apk) |
+| **Windows** | [![Setup x64](https://img.shields.io/badge/Setup-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-windows-x64-setup.exe) <br> [![Portable x64](https://img.shields.io/badge/Portable-x64-0078D4?style=flat-square&logo=windows&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-windows-x64-portable.zip) |
+| **iOS** | [![IPA Unsigned](https://img.shields.io/badge/IPA-Unsigned-333333?style=flat-square&logo=apple&logoColor=white)](https://github.com/John-6670/Filmara/releases/download/v3.1.0/Filmara-v3.1.0-iOS-unsigned.ipa) |
 
 > **iOS Security & Sideloading Note:** The `.ipa` file is **unsigned**. To install it, you must use a sideloading app such as **AltStore** or **SideStore**. Although issues with an Apple ID after sideloading are super rare, any issue that happens to your Apple ID in the future is strictly at your own risk, and the developer takes no responsibility.
 
