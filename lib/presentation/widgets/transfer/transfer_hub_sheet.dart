@@ -13,6 +13,7 @@ import '../../../core/services/lan_transfer_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../providers/device_profile_provider.dart';
 import '../app_snackbar.dart';
+import 'windows_qr_scanner.dart';
 
 class TransferHubSheet extends StatefulWidget {
   final ActivityBundle? exportBundle;
@@ -54,7 +55,8 @@ class _TransferHubSheetState extends State<TransferHubSheet>
         (kIsWeb ||
             defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS ||
-            defaultTargetPlatform == TargetPlatform.macOS);
+            defaultTargetPlatform == TargetPlatform.macOS ||
+            defaultTargetPlatform == TargetPlatform.windows);
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -157,7 +159,14 @@ class _QrAutoExportTab extends StatefulWidget {
 }
 
 class _QrAutoExportTabState extends State<_QrAutoExportTab> {
-  bool _liteMode = false;
+  static const List<int> _alphaLevelLCapacities = [
+    25, 47, 77, 114, 154, 195, 224, 279, 335, 395,
+    468, 535, 619, 667, 758, 854, 938, 1046, 1153, 1249,
+    1352, 1460, 1588, 1704, 1853, 1990, 2132, 2223, 2369, 2520,
+    2677, 2840, 3009, 3183, 3351, 3537, 3729, 3927, 4087, 4296,
+  ];
+  static final RegExp _alphaNumericRegex = RegExp(r'^[0-9A-Z $%*+\-./:]+$');
+
   bool _isPlaying = true;
   double _fps = 5;
   int _index = 0;
@@ -172,11 +181,36 @@ class _QrAutoExportTabState extends State<_QrAutoExportTab> {
   }
 
   void _rebuildChunks() {
-    _chunks = ActivityTransferCodec.encodeToQrChunks(
-      widget.bundle,
-      lite: _liteMode,
-    );
+    _chunks = ActivityTransferCodec.encodeToQrChunks(widget.bundle);
     if (_index >= _chunks.length) _index = 0;
+  }
+
+  Widget _buildOptimalQrView(String data) {
+    if (_alphaNumericRegex.hasMatch(data) &&
+        data.length <= _alphaLevelLCapacities.last) {
+      var typeNumber = 40;
+      for (var i = 0; i < _alphaLevelLCapacities.length; i++) {
+        if (data.length <= _alphaLevelLCapacities[i]) {
+          typeNumber = i + 1;
+          break;
+        }
+      }
+      final qrCode = QrCode(typeNumber, QrErrorCorrectLevel.L)
+        ..addAlphaNumeric(data);
+      return QrImageView.withQr(
+        qr: qrCode,
+        size: 280,
+        backgroundColor: Colors.white,
+        gapless: true,
+      );
+    }
+    return QrImageView(
+      data: data,
+      size: 280,
+      backgroundColor: Colors.white,
+      errorCorrectionLevel: QrErrorCorrectLevel.L,
+      gapless: true,
+    );
   }
 
   void _restartTimer() {
@@ -211,12 +245,7 @@ class _QrAutoExportTabState extends State<_QrAutoExportTab> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
             ),
-            child: QrImageView(
-              data: current,
-              size: 240,
-              backgroundColor: Colors.white,
-              errorCorrectionLevel: QrErrorCorrectLevel.L,
-            ),
+            child: _buildOptimalQrView(current),
           ),
           const SizedBox(height: 12),
           Text(
@@ -292,20 +321,12 @@ class _QrAutoExportTabState extends State<_QrAutoExportTab> {
               ],
             ),
           ],
-          SwitchListTile(
-            value: _liteMode,
-            onChanged: (v) {
-              setState(() {
-                _liteMode = v;
-                _rebuildChunks();
-              });
-              _restartTimer();
-            },
-            activeThumbColor: AppColors.accent,
-            title: const Text('حالت سبک (بدون پوستر)'),
-            subtitle: const Text(
-              'کدهای QR کمتر؛ پوسترها بعداً خودکار دریافت می‌شوند',
-              style: TextStyle(fontSize: 12),
+          const Padding(
+            padding: EdgeInsets.only(top: 4),
+            child: Text(
+              'بدون پوستر • استاندارد QR نسخه 40 سطح L (بیشترین ظرفیت)',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: AppColors.inkSecondary),
             ),
           ),
         ],
@@ -329,41 +350,47 @@ class _QrAutoImportTabState extends State<_QrAutoImportTab> {
   String? _error;
   bool _completed = false;
 
+  void _handleRawQr(String raw) {
+    if (_completed || raw.isEmpty) return;
+    final parsed = ActivityTransferCodec.parseChunk(raw);
+    if (parsed == null) return;
+
+    if (_expectedTotal != null &&
+        (_expectedTotal != parsed.total || _expectedMagic != parsed.magic)) {
+      _received.clear();
+    }
+    _expectedTotal = parsed.total;
+    _expectedMagic = parsed.magic;
+
+    if (!_received.containsKey(parsed.index)) {
+      setState(() {
+        _received[parsed.index] = parsed.data;
+        _error = null;
+      });
+    }
+
+    if (_received.length == _expectedTotal) {
+      try {
+        final bundle = ActivityTransferCodec.decodeFromChunks(
+          _received,
+          _expectedTotal!,
+          magic: _expectedMagic,
+        );
+        _completed = true;
+        if (mounted) Navigator.of(context).pop(bundle);
+      } catch (e) {
+        setState(() => _error = 'خطا در رمزگشایی: $e');
+      }
+    }
+  }
+
   void _onDetect(BarcodeCapture capture) {
     if (_completed) return;
     for (final barcode in capture.barcodes) {
       final raw = barcode.rawValue;
       if (raw == null || raw.isEmpty) continue;
-      final parsed = ActivityTransferCodec.parseChunk(raw);
-      if (parsed == null) continue;
-
-      if (_expectedTotal != null &&
-          (_expectedTotal != parsed.total || _expectedMagic != parsed.magic)) {
-        _received.clear();
-      }
-      _expectedTotal = parsed.total;
-      _expectedMagic = parsed.magic;
-
-      if (!_received.containsKey(parsed.index)) {
-        setState(() {
-          _received[parsed.index] = parsed.data;
-          _error = null;
-        });
-      }
-
-      if (_received.length == _expectedTotal) {
-        try {
-          final bundle = ActivityTransferCodec.decodeFromChunks(
-            _received,
-            _expectedTotal!,
-          );
-          _completed = true;
-          if (mounted) Navigator.of(context).pop(bundle);
-        } catch (e) {
-          setState(() => _error = 'خطا در رمزگشایی: $e');
-        }
-        return;
-      }
+      _handleRawQr(raw);
+      if (_completed) return;
     }
   }
 
@@ -387,13 +414,16 @@ class _QrAutoImportTabState extends State<_QrAutoImportTab> {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: SizedBox(
-              height: 260,
-              child: MobileScanner(onDetect: _onDetect),
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+            WindowsQrScanner(onQrDetected: _handleRawQr)
+          else
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: SizedBox(
+                height: 260,
+                child: MobileScanner(onDetect: _onDetect),
+              ),
             ),
-          ),
           const SizedBox(height: 12),
           Text(
             total > 0
@@ -753,7 +783,7 @@ class _FileTextImportTabState extends State<_FileTextImportTab> {
             textDirection: TextDirection.ltr,
             maxLines: 4,
             decoration: const InputDecoration(
-              hintText: 'FMR2|1/1|...',
+              hintText: 'FMR3:1/1:...',
               labelText: 'یا متن پشتیبان را اینجا جای‌گذاری کنید',
               border: OutlineInputBorder(),
             ),

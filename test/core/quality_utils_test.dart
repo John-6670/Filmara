@@ -53,4 +53,25 @@ void main() {
     );
     expect(picked?.url, 'https://example.com/dub720.mkv');
   });
+
+  test('matchPreferredQuality silently prioritizes 10-bit format with normal fallback', () {
+    final options = [
+      '720p WEB-DL x264',
+      '720p WEB-DL x265 10bit',
+      '1080p WEB-DL x264',
+      '1080p WEB-DL x265 10-bit',
+    ];
+
+    expect(matchPreferredQuality(options, '1080p'), '1080p WEB-DL x265 10-bit');
+    expect(matchPreferredQuality(options, '720p'), '720p WEB-DL x265 10bit');
+    // 4K unavailable -> highest lower height (1080p), preferring 10-bit
+    expect(matchPreferredQuality(options, '4K'), '1080p WEB-DL x265 10-bit');
+    // 360p unavailable -> lowest higher height (720p), preferring 10-bit
+    expect(matchPreferredQuality(options, '360p'), '720p WEB-DL x265 10bit');
+    // Falls back to normal when no 10-bit exists at that resolution
+    expect(
+      matchPreferredQuality(['1080p WEB-DL x264', '720p BluRay'], '1080p'),
+      '1080p WEB-DL x264',
+    );
+  });
 }

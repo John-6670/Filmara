@@ -42,8 +42,108 @@ class ActivityImportResult {
 class ActivityTransferCodec {
   static const String _magicV1 = 'FMR1';
   static const String _magicV2 = 'FMR2';
+  static const String _magicV3 = 'FMR3';
   static const String _fileMagic = 'FMR2F|';
+  static const String _fileMagicV3 = 'FMR3F|';
   static const int _versionV2 = 2;
+  static const int _versionV3 = 3;
+
+  /// ISO/IEC 18004 QR Version 40 Level-L holds up to 4,296 Alphanumeric chars.
+  /// Leaving headroom for the `FMR3:99/99:` header fits the most data per QR.
+  static const int maxQrAlphaChunkDataLength = 4200;
+
+  static const String _base45Alphabet =
+      '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ \$%*+-./:';
+  static final RegExp _base45Regex = RegExp(r'^[0-9A-Z $%*+\-./:]+$');
+  static final RegExp _leadingIdRegex = RegExp(r'^/(\d+)/');
+  static final RegExp _fmr3ChunkRegex = RegExp(r'^FMR3:(\d+)/(\d+):(.*)$');
+
+  static String _base45Encode(List<int> bytes) {
+    final out = StringBuffer();
+    for (var i = 0; i < bytes.length; i += 2) {
+      if (i + 1 < bytes.length) {
+        final x = (bytes[i] << 8) + bytes[i + 1];
+        final e = x ~/ (45 * 45);
+        final rem = x % (45 * 45);
+        final d = rem ~/ 45;
+        final c = rem % 45;
+        out
+          ..write(_base45Alphabet[c])
+          ..write(_base45Alphabet[d])
+          ..write(_base45Alphabet[e]);
+      } else {
+        final x = bytes[i];
+        final d = x ~/ 45;
+        final c = x % 45;
+        out
+          ..write(_base45Alphabet[c])
+          ..write(_base45Alphabet[d]);
+      }
+    }
+    return out.toString();
+  }
+
+  static Uint8List _base45Decode(String input) {
+    final out = <int>[];
+    for (var i = 0; i < input.length; i += 3) {
+      final remaining = input.length - i;
+      if (remaining < 2) {
+        throw const FormatException('کد Base45 ناقص است');
+      }
+      final c = _base45Alphabet.indexOf(input[i]);
+      final d = _base45Alphabet.indexOf(input[i + 1]);
+      if (c < 0 || d < 0) {
+        throw const FormatException('کاراکتر نامعتبر در کد Base45');
+      }
+      if (remaining >= 3) {
+        final e = _base45Alphabet.indexOf(input[i + 2]);
+        if (e < 0) {
+          throw const FormatException('کاراکتر نامعتبر در کد Base45');
+        }
+        final x = c + d * 45 + e * 45 * 45;
+        if (x > 0xFFFF) {
+          throw const FormatException('مقدار نامعتبر در کد Base45');
+        }
+        out
+          ..add(x >> 8)
+          ..add(x & 0xFF);
+      } else {
+        final x = c + d * 45;
+        if (x > 0xFF) {
+          throw const FormatException('مقدار نامعتبر در کد Base45');
+        }
+        out.add(x);
+      }
+    }
+    return Uint8List.fromList(out);
+  }
+
+  static int? _extractPostIdFromPath(String compactUrl) {
+    final match = _leadingIdRegex.firstMatch(compactUrl);
+    if (match == null) return null;
+    return int.tryParse(match.group(1)!);
+  }
+
+  static String _titleFromUrl(String compactUrl) {
+    final parts = compactUrl
+        .split('/')
+        .map((p) => p.trim())
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return compactUrl;
+    var slug = parts.last;
+    try {
+      slug = Uri.decodeComponent(slug);
+    } catch (_) {}
+    final words = slug
+        .replaceAll(RegExp(r'[-_]+'), ' ')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase() + (w.length > 1 ? w.substring(1) : ''))
+        .toList();
+    return words.isEmpty ? compactUrl : words.join(' ');
+  }
 
   static String _compactUrl(String? url) {
     if (url == null || url.isEmpty) return '';
@@ -57,14 +157,6 @@ class ActivityTransferCodec {
     if (raw.isEmpty) return raw;
     if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
     return '${AppConstants.baseurl}${raw.startsWith('/') ? raw : '/$raw'}';
-  }
-
-  static String _compactImg(String? url) {
-    if (url == null || url.isEmpty) return '';
-    if (url.startsWith(AppConstants.cdnUrl)) {
-      return url.substring(AppConstants.cdnUrl.length);
-    }
-    return url;
   }
 
   static String? _expandImg(dynamic raw) {
@@ -118,63 +210,29 @@ class ActivityTransferCodec {
     return out;
   }
 
-  static Map<String, dynamic> _buildV2Payload(
-    ActivityBundle bundle, {
-    bool lite = false,
-  }) {
-    final mediaTable = <List<dynamic>>[];
-    final mediaIdxByUrl = <String, int>{};
+  /// Minimal V3 payload: never includes covers, titles, timestamps, or totals.
+  /// Stores only media identifier (compact URL + optional postId), type,
+  /// movie watched state or series episode-by-episode ranges, watchlist, and favorites.
+  static Map<String, dynamic> _buildV3Payload(ActivityBundle bundle) {
+    final accByUrl = <String, _V3MediaAcc>{};
 
-    int internMedia({
-      required String url,
-      int? postId,
-      required String title,
-      String? poster,
-      required String mediaType,
-    }) {
-      final existing = mediaIdxByUrl[url];
-      if (existing != null) {
-        final row = mediaTable[existing];
-        if (row[1] == null && postId != null) row[1] = postId;
-        if ((row[2] as String).isEmpty && title.isNotEmpty) row[2] = title;
-        if (!lite && (row[3] as String).isEmpty && poster != null && poster.isNotEmpty) {
-          row[3] = _compactImg(poster);
-        }
-        return existing;
+    _V3MediaAcc getAcc(String url, int? postId, String mediaType) {
+      final compact = _compactUrl(url);
+      final acc = accByUrl.putIfAbsent(compact, () => _V3MediaAcc(compact));
+      if (acc.postId == null && postId != null) {
+        acc.postId = postId;
       }
-      final idx = mediaTable.length;
-      mediaTable.add([
-        _compactUrl(url),
-        postId,
-        title,
-        lite ? '' : _compactImg(poster),
-        mediaType == 'series' ? 's' : 'm',
-      ]);
-      mediaIdxByUrl[url] = idx;
-      return idx;
+      if (mediaType == 'series') {
+        acc.isSeries = true;
+      }
+      return acc;
     }
-
-    final movies = <List<dynamic>>[];
-    final seriesMap = <int, _V2SeriesAcc>{};
 
     for (final item in bundle.watched) {
       if (!item.isWatched) continue;
-      final idx = internMedia(
-        url: item.mediaUrl,
-        postId: item.postId,
-        title: item.mediaTitle,
-        poster: item.mediaPoster,
-        mediaType: item.mediaType,
-      );
-      final epochSec = item.watchedAt.millisecondsSinceEpoch ~/ 1000;
+      final acc = getAcc(item.mediaUrl, item.postId, item.mediaType);
       if (item.mediaType == 'series') {
-        final acc = seriesMap.putIfAbsent(idx, () => _V2SeriesAcc());
-        if ((item.totalEpisodes ?? 0) > acc.totalEpisodes) {
-          acc.totalEpisodes = item.totalEpisodes!;
-        }
-        if (epochSec > acc.lastEpochSec) {
-          acc.lastEpochSec = epochSec;
-        }
+        acc.isSeries = true;
         final epId = item.episodeId?.trim() ?? '';
         final m = RegExp(r'^S(\d+)E(\d+)$', caseSensitive: false).firstMatch(epId);
         if (m != null) {
@@ -189,119 +247,136 @@ class ActivityTransferCodec {
           acc.extraIds.add(epId);
         }
       } else {
-        movies.add([idx, epochSec]);
+        acc.movieWatched = true;
       }
     }
 
-    final seriesRows = <List<dynamic>>[];
-    seriesMap.forEach((idx, acc) {
-      final sortedSeasons = acc.seasons.keys.toList()..sort();
-      final encodedSeasons = sortedSeasons
-          .map((s) => '$s:${_encodeRanges(acc.seasons[s]!)}')
-          .join(';');
-      seriesRows.add([
-        idx,
-        acc.totalEpisodes,
-        acc.lastEpochSec,
-        encodedSeasons,
-        if (acc.extraIds.isNotEmpty) acc.extraIds.toList(),
-      ]);
-    });
+    for (final w in bundle.watchlist) {
+      final acc = getAcc(w.mediaUrl, w.postId, w.mediaType);
+      acc.inWatchlist = true;
+    }
 
-    final watchlist = bundle.watchlist
-        .map((w) => [
-              internMedia(
-                url: w.mediaUrl,
-                postId: w.postId,
-                title: w.mediaTitle,
-                poster: w.mediaPoster,
-                mediaType: w.mediaType,
-              ),
-              w.addedAt.millisecondsSinceEpoch ~/ 1000,
-            ])
-        .toList();
+    for (final f in bundle.favorites) {
+      final acc = getAcc(f.mediaUrl, f.postId, f.mediaType);
+      acc.inFavorites = true;
+    }
 
-    final favorites = bundle.favorites
-        .map((f) => [
-              internMedia(
-                url: f.mediaUrl,
-                postId: f.postId,
-                title: f.mediaTitle,
-                poster: f.mediaPoster,
-                mediaType: f.mediaType,
-              ),
-              f.addedAt.millisecondsSinceEpoch ~/ 1000,
-            ])
-        .toList();
+    final rows = <List<dynamic>>[];
+    for (final acc in accByUrl.values) {
+      var flags = 0;
+      if (acc.isSeries) flags |= 1;
+      if (!acc.isSeries && acc.movieWatched) flags |= 2;
+      if (acc.inWatchlist) flags |= 4;
+      if (acc.inFavorites) flags |= 8;
+
+      final urlPostId = _extractPostIdFromPath(acc.compactUrl);
+      final explicitPostId =
+          (acc.postId != null && acc.postId != urlPostId) ? acc.postId : null;
+
+      if (acc.isSeries) {
+        final sortedSeasons = acc.seasons.keys.toList()..sort();
+        final encodedSeasons = sortedSeasons
+            .map((s) => '$s:${_encodeRanges(acc.seasons[s]!)}')
+            .join(';');
+        if (acc.extraIds.isNotEmpty) {
+          rows.add([
+            acc.compactUrl,
+            flags,
+            encodedSeasons,
+            explicitPostId,
+            acc.extraIds.toList(),
+          ]);
+        } else if (explicitPostId != null) {
+          rows.add([
+            acc.compactUrl,
+            flags,
+            encodedSeasons,
+            explicitPostId,
+          ]);
+        } else {
+          rows.add([
+            acc.compactUrl,
+            flags,
+            encodedSeasons,
+          ]);
+        }
+      } else {
+        if (explicitPostId != null) {
+          rows.add([acc.compactUrl, flags, explicitPostId]);
+        } else {
+          rows.add([acc.compactUrl, flags]);
+        }
+      }
+    }
 
     return <String, dynamic>{
-      'v': _versionV2,
-      'm': mediaTable,
-      if (movies.isNotEmpty) 'wm': movies,
-      if (seriesRows.isNotEmpty) 'ws': seriesRows,
-      if (watchlist.isNotEmpty) 'w': watchlist,
-      if (favorites.isNotEmpty) 'f': favorites,
+      'v': _versionV3,
+      'd': rows,
     };
   }
 
-  /// Compresses and splits an [ActivityBundle] into compact `FMR2` QR chunks.
+  /// Compresses and splits an [ActivityBundle] into compact `FMR3` Base45 QR chunks
+  /// using only the QR Alphanumeric character set (max 4,296 chars in Version 40-L).
   static List<String> encodeToQrChunks(
     ActivityBundle bundle, {
-    int maxChunkDataLength = 900,
-    bool lite = false,
+    int maxChunkDataLength = maxQrAlphaChunkDataLength,
+    bool lite = true,
   }) {
-    final payload = _buildV2Payload(bundle, lite: lite);
+    final payload = _buildV3Payload(bundle);
     final jsonBytes = utf8.encode(jsonEncode(payload));
-    final compressed = const ZLibEncoder().encode(jsonBytes);
-    final encoded = base64UrlEncode(compressed);
+    final compressed = const ZLibEncoder().encode(jsonBytes, level: 9);
+    final encoded = _base45Encode(compressed);
 
     if (encoded.isEmpty) {
-      return ['$_magicV2|1/1|'];
+      return ['$_magicV3:1/1:'];
     }
 
-    final chunkLen = maxChunkDataLength > 0 ? maxChunkDataLength : 900;
+    final chunkLen =
+        maxChunkDataLength > 0 ? maxChunkDataLength : maxQrAlphaChunkDataLength;
     final total = (encoded.length / chunkLen).ceil();
     final chunks = <String>[];
     for (var i = 0; i < total; i++) {
       final start = i * chunkLen;
       final end = (start + chunkLen).clamp(0, encoded.length);
-      chunks.add('$_magicV2|${i + 1}/$total|${encoded.substring(start, end)}');
+      chunks.add('$_magicV3:${i + 1}/$total:${encoded.substring(start, end)}');
     }
     return chunks;
   }
 
-  /// Encodes an [ActivityBundle] into `.filmara` file bytes (`FMR2F|` + zlib).
+  /// Encodes an [ActivityBundle] into `.filmara` file bytes (`FMR3F|` + zlib).
   static Uint8List encodeToFileBytes(
     ActivityBundle bundle, {
-    bool lite = false,
+    bool lite = true,
   }) {
-    final payload = _buildV2Payload(bundle, lite: lite);
+    final payload = _buildV3Payload(bundle);
     final jsonBytes = utf8.encode(jsonEncode(payload));
-    final compressed = const ZLibEncoder().encode(jsonBytes);
-    final header = utf8.encode(_fileMagic);
+    final compressed = const ZLibEncoder().encode(jsonBytes, level: 9);
+    final header = utf8.encode(_fileMagicV3);
     final out = Uint8List(header.length + compressed.length);
     out.setRange(0, header.length, header);
     out.setRange(header.length, out.length, compressed);
     return out;
   }
 
-  /// Decodes `.filmara` file bytes back into an [ActivityBundle].
+  /// Decodes `.filmara` file bytes (`FMR3F|` or legacy `FMR2F|`) back into an [ActivityBundle].
   static ActivityBundle decodeFromFileBytes(Uint8List bytes) {
-    final header = utf8.encode(_fileMagic);
-    if (bytes.length > header.length) {
-      var matches = true;
-      for (var i = 0; i < header.length; i++) {
-        if (bytes[i] != header[i]) {
-          matches = false;
-          break;
+    for (final magic in [_fileMagicV3, _fileMagic]) {
+      final header = utf8.encode(magic);
+      if (bytes.length > header.length) {
+        var matches = true;
+        for (var i = 0; i < header.length; i++) {
+          if (bytes[i] != header[i]) {
+            matches = false;
+            break;
+          }
         }
-      }
-      if (matches) {
-        final compressed = bytes.sublist(header.length);
-        final jsonBytes = const ZLibDecoder().decodeBytes(compressed);
-        final decoded = jsonDecode(utf8.decode(jsonBytes));
-        if (decoded is Map) {
-          return _decodeMap(Map<String, dynamic>.from(decoded));
+        if (matches) {
+          final compressed = bytes.sublist(header.length);
+          final jsonBytes = const ZLibDecoder().decodeBytes(compressed);
+          final decoded = jsonDecode(utf8.decode(jsonBytes));
+          if (decoded is Map) {
+            return _decodeMap(Map<String, dynamic>.from(decoded));
+          }
         }
       }
     }
@@ -311,11 +386,31 @@ class ActivityTransferCodec {
     return decodeFromText(text);
   }
 
-  /// Parses a single QR chunk string (`FMR1` or `FMR2`).
+  /// Parses a single QR chunk string (`FMR3:i/n:...`, or legacy `FMR1|...|...` / `FMR2|...|...`).
   static ({int index, int total, String data, String magic})? parseChunk(
     String raw,
   ) {
     final trimmed = raw.trim();
+
+    final v3Match = _fmr3ChunkRegex.firstMatch(trimmed);
+    if (v3Match != null) {
+      final index = int.tryParse(v3Match.group(1)!);
+      final total = int.tryParse(v3Match.group(2)!);
+      if (index == null ||
+          total == null ||
+          total < 1 ||
+          index < 1 ||
+          index > total) {
+        return null;
+      }
+      return (
+        index: index,
+        total: total,
+        data: v3Match.group(3)!,
+        magic: _magicV3,
+      );
+    }
+
     final parts = trimmed.split('|');
     if (parts.length != 3) return null;
     final magic = parts[0];
@@ -334,7 +429,11 @@ class ActivityTransferCodec {
   }
 
   /// Reassembles chunks `1..total` and decodes them into an [ActivityBundle].
-  static ActivityBundle decodeFromChunks(Map<int, String> chunks, int total) {
+  static ActivityBundle decodeFromChunks(
+    Map<int, String> chunks,
+    int total, {
+    String? magic,
+  }) {
     final buffer = StringBuffer();
     for (var i = 1; i <= total; i++) {
       final part = chunks[i];
@@ -344,7 +443,24 @@ class ActivityTransferCodec {
       buffer.write(part);
     }
 
-    final compressed = base64Url.decode(buffer.toString());
+    final combined = buffer.toString();
+    List<int> compressed;
+    if (magic == _magicV3) {
+      compressed = _base45Decode(combined);
+    } else if (magic == _magicV1 || magic == _magicV2) {
+      compressed = base64Url.decode(combined);
+    } else if (combined.isNotEmpty && _base45Regex.hasMatch(combined)) {
+      try {
+        final b45 = _base45Decode(combined);
+        const ZLibDecoder().decodeBytes(b45);
+        compressed = b45;
+      } catch (_) {
+        compressed = base64Url.decode(combined);
+      }
+    } else {
+      compressed = base64Url.decode(combined);
+    }
+
     final jsonBytes = const ZLibDecoder().decodeBytes(compressed);
     final decoded = jsonDecode(utf8.decode(jsonBytes));
     if (decoded is! Map) {
@@ -356,10 +472,147 @@ class ActivityTransferCodec {
 
   static ActivityBundle _decodeMap(Map<String, dynamic> decoded) {
     final version = decoded['v'];
+    if (version == _versionV3) {
+      return _decodeV3(decoded);
+    }
     if (version == _versionV2) {
       return _decodeV2(decoded);
     }
     return _decodeV1(decoded);
+  }
+
+  static ActivityBundle _decodeV3(Map<String, dynamic> decoded) {
+    final rawRows = decoded['d'];
+    final watched = <WatchedItem>[];
+    final watchlist = <WatchlistItem>[];
+    final favorites = <WatchlistItem>[];
+    final now = DateTime.now();
+
+    if (rawRows is List) {
+      for (final r in rawRows) {
+        if (r is! List || r.length < 2) continue;
+        final compactUrl = r[0]?.toString() ?? '';
+        final url = _expandUrl(compactUrl);
+        if (url.isEmpty) continue;
+
+        final flags = r[1] is int ? r[1] as int : int.tryParse('${r[1] ?? ''}');
+        if (flags == null) continue;
+
+        final isSeries = (flags & 1) != 0;
+        final isMovieWatched = (flags & 2) != 0;
+        final inWatchlist = (flags & 4) != 0;
+        final inFavorites = (flags & 8) != 0;
+
+        int? explicitPostId;
+        if (isSeries) {
+          if (r.length > 3 && r[3] != null) {
+            explicitPostId =
+                r[3] is int ? r[3] as int : int.tryParse('${r[3]}');
+          }
+        } else {
+          if (r.length > 2 && r[2] != null) {
+            explicitPostId =
+                r[2] is int ? r[2] as int : int.tryParse('${r[2]}');
+          }
+        }
+        final postId = explicitPostId ?? _extractPostIdFromPath(compactUrl);
+        final title = _titleFromUrl(compactUrl);
+        final mediaType = isSeries ? 'series' : 'movie';
+
+        if (!isSeries && isMovieWatched) {
+          watched.add(
+            WatchedItem(
+              mediaUrl: url,
+              postId: postId,
+              mediaTitle: title,
+              mediaPoster: null,
+              mediaType: 'movie',
+              watchedAt: now,
+              isWatched: true,
+            ),
+          );
+        } else if (isSeries) {
+          final seasonStr = r.length > 2 ? (r[2]?.toString() ?? '') : '';
+          if (seasonStr.isNotEmpty) {
+            for (final seg in seasonStr.split(';')) {
+              final kv = seg.split(':');
+              if (kv.length != 2) continue;
+              final sNum = int.tryParse(kv[0]);
+              if (sNum == null) continue;
+              final sCode = sNum.toString().padLeft(2, '0');
+              for (final epNum in _decodeRanges(kv[1])) {
+                final eCode = epNum.toString().padLeft(2, '0');
+                watched.add(
+                  WatchedItem(
+                    mediaUrl: url,
+                    postId: postId,
+                    mediaTitle: title,
+                    mediaPoster: null,
+                    mediaType: 'series',
+                    watchedAt: now,
+                    episodeId: 'S${sCode}E$eCode',
+                    seasonLabel: 'فصل $sNum',
+                    episodeLabel: 'فصل $sNum • قسمت $epNum',
+                    isWatched: true,
+                  ),
+                );
+              }
+            }
+          }
+          if (r.length > 4 && r[4] is List) {
+            for (final extra in r[4] as List) {
+              final epId = extra?.toString() ?? '';
+              if (epId.isEmpty) continue;
+              watched.add(
+                WatchedItem(
+                  mediaUrl: url,
+                  postId: postId,
+                  mediaTitle: title,
+                  mediaPoster: null,
+                  mediaType: 'series',
+                  watchedAt: now,
+                  episodeId: epId,
+                  isWatched: true,
+                ),
+              );
+            }
+          }
+        }
+
+        if (inWatchlist) {
+          watchlist.add(
+            WatchlistItem(
+              mediaUrl: url,
+              postId: postId,
+              mediaTitle: title,
+              mediaPoster: null,
+              mediaType: mediaType,
+              addedAt: now,
+              isFavorite: false,
+            ),
+          );
+        }
+        if (inFavorites) {
+          favorites.add(
+            WatchlistItem(
+              mediaUrl: url,
+              postId: postId,
+              mediaTitle: title,
+              mediaPoster: null,
+              mediaType: mediaType,
+              addedAt: now,
+              isFavorite: true,
+            ),
+          );
+        }
+      }
+    }
+
+    return ActivityBundle(
+      watched: watched,
+      watchlist: watchlist,
+      favorites: favorites,
+    );
   }
 
   static ActivityBundle _decodeV2(Map<String, dynamic> decoded) {
@@ -659,13 +912,19 @@ class ActivityTransferCodec {
       chunks[parsed.index] = parsed.data;
     }
 
-    return decodeFromChunks(chunks, expectedTotal!);
+    return decodeFromChunks(chunks, expectedTotal!, magic: expectedMagic);
   }
 }
 
-class _V2SeriesAcc {
-  int totalEpisodes = 0;
-  int lastEpochSec = 0;
+class _V3MediaAcc {
+  final String compactUrl;
+  int? postId;
+  bool isSeries = false;
+  bool movieWatched = false;
+  bool inWatchlist = false;
+  bool inFavorites = false;
   final Map<int, List<int>> seasons = {};
   final Set<String> extraIds = {};
+
+  _V3MediaAcc(this.compactUrl);
 }

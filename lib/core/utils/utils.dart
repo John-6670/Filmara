@@ -241,7 +241,7 @@ Future<void> _showNoWindowsPlayerDialog(
         ),
         title: const Text('پخش‌کننده ویدیو یافت نشد'),
         content: const Text(
-          'برای پخش مستقیم ویدیو در ویندوز، لطفاً یکی از پخش‌کننده‌هایی مانند VLC، MPC-HC، PotPlayer یا mpv را نصب کنید.',
+          'برای پخش مستقیم ویدیو در ویندوز، لطفاً یکی از پخش‌کننده‌هایی مانند VLC، MPC-HC، PotPlayer، KMPlayer یا mpv را نصب کنید.',
         ),
         actions: [
           TextButton.icon(

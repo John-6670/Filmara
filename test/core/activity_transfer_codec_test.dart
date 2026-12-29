@@ -3,8 +3,9 @@ import 'package:filmara/data/models/user/user_activity.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('encodes and decodes full ActivityBundle round-trip using compact FMR2',
-      () {
+  final alphaNumericRegex = RegExp(r'^[0-9A-Z $%*+\-./:]+$');
+
+  test('encodes and decodes minimal FMR3 ActivityBundle without covers', () {
     final now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
     final bundle = ActivityBundle(
       watched: [
@@ -67,7 +68,10 @@ void main() {
 
     final chunks = ActivityTransferCodec.encodeToQrChunks(bundle);
     expect(chunks, isNotEmpty);
-    expect(chunks.first, startsWith('FMR2|1/${chunks.length}|'));
+    expect(chunks.first, startsWith('FMR3:1/${chunks.length}:'));
+    for (final c in chunks) {
+      expect(alphaNumericRegex.hasMatch(c), isTrue);
+    }
 
     final decoded = ActivityTransferCodec.decodeFromText(chunks.join('\n'));
     expect(decoded.watched, hasLength(3));
@@ -76,28 +80,36 @@ void main() {
 
     final movie = decoded.watched.firstWhere((w) => w.mediaType == 'movie');
     expect(movie.mediaUrl, 'https://www.f2mx.top/4492/el-camino/');
-    expect(
-      movie.mediaPoster,
-      'https://intocdn.top/wp-content/uploads/el-camino.jpg',
-    );
+    expect(movie.mediaPoster, isNull);
+    expect(movie.mediaTitle, isNotEmpty);
     expect(movie.postId, 4492);
+    expect(movie.isWatched, isTrue);
 
     final ep2 = decoded.watched.firstWhere((w) => w.episodeId == 'S01E02');
     expect(ep2.mediaUrl, 'https://www.f2mx.top/series/breaking-bad/');
-    expect(ep2.totalEpisodes, 62);
+    expect(ep2.mediaPoster, isNull);
+    expect(ep2.mediaTitle, isNotEmpty);
+    expect(ep2.postId, 637);
     expect(ep2.seasonLabel, 'فصل 1');
     expect(ep2.episodeLabel, 'فصل 1 • قسمت 2');
 
+    expect(decoded.watchlist.first.mediaUrl, 'https://www.f2mx.top/100/dune/');
+    expect(decoded.watchlist.first.mediaPoster, isNull);
+
     expect(decoded.favorites.first.mediaType, 'series');
     expect(decoded.favorites.first.isFavorite, isTrue);
+    expect(decoded.favorites.first.mediaPoster, isNull);
 
-    // File bytes round-trip
+    // File bytes round-trip (also no covers)
     final fileBytes = ActivityTransferCodec.encodeToFileBytes(bundle);
     final fileDecoded = ActivityTransferCodec.decodeFromFileBytes(fileBytes);
     expect(fileDecoded.watched, hasLength(3));
+    expect(fileDecoded.watched.every((w) => w.mediaPoster == null), isTrue);
+    expect(fileDecoded.watchlist.every((w) => w.mediaPoster == null), isTrue);
+    expect(fileDecoded.favorites.every((w) => w.mediaPoster == null), isTrue);
   });
 
-  test('large 2000-episode bundle compresses into very few FMR2 QR chunks', () {
+  test('large 2000-episode bundle fits in a single FMR3 QR code', () {
     final now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
     final watched = <WatchedItem>[];
     for (var s = 1; s <= 20; s++) {
@@ -121,14 +133,15 @@ void main() {
     final chunks = ActivityTransferCodec.encodeToQrChunks(
       ActivityBundle(watched: watched),
     );
-    // 2,000 episodes encoded with range compression fit in just a handful of QR frames!
-    expect(chunks.length, lessThanOrEqualTo(3));
+    expect(chunks.length, 1);
+    expect(alphaNumericRegex.hasMatch(chunks.first), isTrue);
 
     final decoded = ActivityTransferCodec.decodeFromText(chunks.join('\n'));
     expect(decoded.watched, hasLength(2000));
+    expect(decoded.watched.every((w) => w.mediaPoster == null), isTrue);
   });
 
-  test('splits large bundles across multiple QR chunks and reassembles them',
+  test('splits large bundles across multiple FMR3 QR chunks and reassembles them',
       () {
     final now = DateTime.fromMillisecondsSinceEpoch(1700000000000);
     final items = List.generate(
@@ -152,20 +165,32 @@ void main() {
 
     final parsedMap = <int, String>{};
     int total = 0;
+    String? magic;
     for (final c in chunks) {
       final p = ActivityTransferCodec.parseChunk(c);
       expect(p, isNotNull);
       total = p!.total;
+      magic = p.magic;
       parsedMap[p.index] = p.data;
     }
 
-    final decoded = ActivityTransferCodec.decodeFromChunks(parsedMap, total);
+    final decoded = ActivityTransferCodec.decodeFromChunks(
+      parsedMap,
+      total,
+      magic: magic,
+    );
     expect(decoded.watched, hasLength(40));
+    expect(decoded.watched.every((w) => w.mediaPoster == null), isTrue);
   });
 
-  test('parseChunk rejects invalid strings', () {
+  test('parseChunk accepts valid FMR1/FMR2/FMR3 and rejects invalid strings', () {
+    expect(ActivityTransferCodec.parseChunk('FMR3:1/1:ABC')?.magic, 'FMR3');
+    expect(ActivityTransferCodec.parseChunk('FMR2|1/1|abc')?.magic, 'FMR2');
+    expect(ActivityTransferCodec.parseChunk('FMR1|1/1|abc')?.magic, 'FMR1');
     expect(ActivityTransferCodec.parseChunk('https://example.com'), isNull);
     expect(ActivityTransferCodec.parseChunk('FMR1|0/1|abc'), isNull);
     expect(ActivityTransferCodec.parseChunk('FMR2|3/2|abc'), isNull);
+    expect(ActivityTransferCodec.parseChunk('FMR3:0/1:ABC'), isNull);
+    expect(ActivityTransferCodec.parseChunk('FMR3:3/2:ABC'), isNull);
   });
 }
