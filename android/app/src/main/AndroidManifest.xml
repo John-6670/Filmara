@@ -54,18 +54,36 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.VIEW"/>
-            <data android:scheme="https"/>
-            <data android:mimeType="video/*"/>
+            <data android:scheme="https" android:mimeType="video/*"/>
         </intent>
         <intent>
             <action android:name="android.intent.action.VIEW"/>
-            <data android:scheme="http"/>
-            <data android:mimeType="video/*"/>
+            <data android:scheme="http" android:mimeType="video/*"/>
         </intent>
         <intent>
             <action android:name="android.intent.action.VIEW"/>
-            <data android:scheme="content"/>
+            <data android:scheme="content" android:mimeType="video/*"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
             <data android:mimeType="video/*"/>
         </intent>
+
+        <!-- Explicit visibility for Quest VR & popular Android video players -->
+        <package android:name="org.courville.nova"/>
+        <package android:name="org.courville.nova.debug"/>
+        <package android:name="xyz.skybox.player.ovr"/>
+        <package android:name="xyz.skybox.player"/>
+        <package android:name="cn.vr4p.oculus4xvrplayerov"/>
+        <package android:name="com.rockvr.moonplayer"/>
+        <package android:name="com.rockvr.moonplayer_gvr"/>
+        <package android:name="org.videolan.vlc"/>
+        <package android:name="com.mxtech.videoplayer.pro"/>
+        <package android:name="com.mxtech.videoplayer.ad"/>
+        <package android:name="is.xyz.mpv"/>
+        <package android:name="live.mehiz.mpvkt"/>
+        <package android:name="com.brouken.player"/>
+        <package android:name="org.xbmc.kodi"/>
+        <package android:name="com.kmplayer"/>
     </queries>
 </manifest>

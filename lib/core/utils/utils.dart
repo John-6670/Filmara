@@ -76,6 +76,7 @@ Future<bool> openVideoInExternalPlayer(
   String? videoUrl, {
   required PlayerChoice choice,
   List<ScannedPlayer> scannedPlayers = const [],
+  String? title,
 }) async {
   if (videoUrl == null || videoUrl.trim().isEmpty) return false;
   final trimmed = videoUrl.trim();
@@ -86,13 +87,20 @@ Future<bool> openVideoInExternalPlayer(
       final res = await PlatformBridge.openVideo(
         urlOrPath: trimmed,
         package: choice.id,
+        title: title,
       );
       if (res == OpenVideoResult.ok) return true;
       // Fallback to generic system chooser
-      final fallback = await PlatformBridge.openVideo(urlOrPath: trimmed);
+      final fallback = await PlatformBridge.openVideo(
+        urlOrPath: trimmed,
+        title: title,
+      );
       return fallback == OpenVideoResult.ok;
     }
-    final res = await PlatformBridge.openVideo(urlOrPath: trimmed);
+    final res = await PlatformBridge.openVideo(
+      urlOrPath: trimmed,
+      title: title,
+    );
     return res == OpenVideoResult.ok;
   }
 

@@ -35,6 +35,7 @@ class PlatformBridge {
     required String urlOrPath,
     String? package,
     String mime = 'video/*',
+    String? title,
   }) async {
     if (kIsWeb) return OpenVideoResult.error;
     if (defaultTargetPlatform == TargetPlatform.windows) {
@@ -48,6 +49,7 @@ class PlatformBridge {
         'urlOrPath': urlOrPath,
         if (package != null && package.isNotEmpty) 'package': package,
         'mime': mime,
+        if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
       });
       switch (result) {
         case 'ok':

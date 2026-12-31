@@ -84,6 +84,7 @@ class PlaybackCoordinator {
           link.url,
           choice: choice,
           scannedPlayers: scanned,
+          title: epLabel != null ? '${detail.title} — $epLabel' : detail.title,
         );
 
     Future<bool> tryDownload() async {

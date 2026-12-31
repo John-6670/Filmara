@@ -24,6 +24,24 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private val channelName = "ir.matinhazrati.filmara/platform"
 
+    private val knownStreamPlayerPackages = listOf(
+        "org.courville.nova",
+        "org.courville.nova.debug",
+        "xyz.skybox.player.ovr",
+        "xyz.skybox.player",
+        "cn.vr4p.oculus4xvrplayerov",
+        "com.rockvr.moonplayer",
+        "com.rockvr.moonplayer_gvr",
+        "org.videolan.vlc",
+        "com.mxtech.videoplayer.pro",
+        "com.mxtech.videoplayer.ad",
+        "is.xyz.mpv",
+        "live.mehiz.mpvkt",
+        "com.brouken.player",
+        "org.xbmc.kodi",
+        "com.kmplayer",
+    )
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
@@ -41,7 +59,8 @@ class MainActivity : FlutterActivity() {
                         val urlOrPath = call.argument<String>("urlOrPath") ?: ""
                         val pkg = call.argument<String>("package")
                         val mime = call.argument<String>("mime") ?: "video/*"
-                        result.success(openVideo(urlOrPath, pkg, mime))
+                        val title = call.argument<String>("title")
+                        result.success(openVideo(urlOrPath, pkg, mime, title))
                     }
 
                     "deviceProfile" -> {
@@ -58,39 +77,100 @@ class MainActivity : FlutterActivity() {
             }
     }
 
+    private fun queryActivities(
+        pm: PackageManager,
+        intent: Intent,
+        flags: Int
+    ) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(flags.toLong()))
+    } else {
+        @Suppress("DEPRECATION")
+        pm.queryIntentActivities(intent, flags)
+    }
+
     private fun listVideoPlayers(): List<Map<String, String?>> {
         val pm = packageManager
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(Uri.parse("https://example.com/video.mp4"), "video/*")
-        }
-        val flags = PackageManager.MATCH_DEFAULT_ONLY
-        val resolves = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(flags.toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.queryIntentActivities(intent, flags)
-        }
-
         val seen = HashSet<String>()
         val players = mutableListOf<Map<String, String?>>()
-        for (info in resolves) {
-            val actInfo = info.activityInfo ?: continue
-            val pkg = actInfo.packageName ?: continue
-            if (pkg == packageName || !seen.add(pkg)) continue
-            val label = info.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
+
+        fun addPlayer(pkg: String, label: String, iconDrawable: Drawable?) {
+            if (pkg == packageName || !seen.add(pkg)) return
+            val cleanLabel = label.trim().ifEmpty { pkg }
             val iconPng = try {
-                drawableToBase64Png(info.loadIcon(pm), 96)
+                iconDrawable?.let { drawableToBase64Png(it, 96) }
             } catch (_: Exception) {
                 null
             }
             players.add(
                 mapOf(
                     "package" to pkg,
-                    "label" to label,
+                    "label" to cleanLabel,
                     "iconPng" to iconPng
                 )
             )
         }
+
+        val probeIntents = listOf(
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse("https://example.com/video.mp4"), "video/*")
+            },
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse("http://example.com/video.mp4"), "video/*")
+            },
+            Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(Uri.parse("https://example.com/video.mp4"), "video/mp4")
+            },
+        )
+
+        for (intent in probeIntents) {
+            for (info in queryActivities(pm, intent, PackageManager.MATCH_DEFAULT_ONLY)) {
+                val pkg = info.activityInfo?.packageName ?: continue
+                if (pkg == packageName || seen.contains(pkg)) continue
+                val label = info.loadLabel(pm)?.toString().orEmpty()
+                addPlayer(pkg, label, info.loadIcon(pm))
+            }
+        }
+
+        for (pkg in knownStreamPlayerPackages) {
+            if (seen.contains(pkg)) continue
+            val candidateIntents = listOf(
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(Uri.parse("https://example.com/video.mp4"), "video/*")
+                    setPackage(pkg)
+                },
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(Uri.parse("https://example.com/video.mp4"), "video/mp4")
+                    setPackage(pkg)
+                },
+                Intent(Intent.ACTION_VIEW).apply {
+                    data = Uri.parse("https://example.com/video.mp4")
+                    setPackage(pkg)
+                },
+            )
+            val matched = candidateIntents.firstNotNullOfOrNull { intent ->
+                queryActivities(pm, intent, PackageManager.MATCH_DEFAULT_ONLY).firstOrNull()
+                    ?: queryActivities(pm, intent, 0).firstOrNull()
+            } ?: continue
+
+            val label = try {
+                matched.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty {
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                }
+            } catch (_: Exception) {
+                pkg
+            }
+            val icon = try {
+                matched.loadIcon(pm)
+            } catch (_: Exception) {
+                try {
+                    pm.getApplicationIcon(pkg)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            addPlayer(pkg, label, icon)
+        }
+
         players.sortBy { it["label"]?.lowercase() ?: "" }
         return players
     }
@@ -110,7 +190,49 @@ class MainActivity : FlutterActivity() {
         return Base64.encodeToString(stream.toByteArray(), Base64.NO_WRAP)
     }
 
-    private fun openVideo(urlOrPath: String, pkg: String?, mime: String): String {
+    private fun inferMimeFromUrl(urlOrPath: String): String? {
+        val clean = urlOrPath.substringBefore('#').substringBefore('?').lowercase()
+        return when {
+            clean.endsWith(".mp4") || clean.endsWith(".m4v") -> "video/mp4"
+            clean.endsWith(".mkv") -> "video/x-matroska"
+            clean.endsWith(".webm") -> "video/webm"
+            clean.endsWith(".avi") -> "video/x-msvideo"
+            clean.endsWith(".mov") -> "video/quicktime"
+            clean.endsWith(".m3u8") -> "application/vnd.apple.mpegurl"
+            else -> null
+        }
+    }
+
+    private fun buildViewIntent(
+        uri: Uri,
+        targetMime: String?,
+        targetPkg: String?,
+        grantRead: Boolean,
+        title: String?,
+    ): Intent = Intent(Intent.ACTION_VIEW).apply {
+        if (targetMime != null) {
+            setDataAndType(uri, targetMime)
+        } else {
+            data = uri
+        }
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (grantRead) {
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        if (!title.isNullOrBlank()) {
+            putExtra("title", title)
+        }
+        if (!targetPkg.isNullOrBlank()) {
+            setPackage(targetPkg)
+        }
+    }
+
+    private fun openVideo(
+        urlOrPath: String,
+        pkg: String?,
+        mime: String,
+        title: String? = null,
+    ): String {
         if (urlOrPath.isBlank()) return "error"
         return try {
             val isRemoteOrContent = urlOrPath.startsWith("http://", ignoreCase = true) ||
@@ -125,26 +247,35 @@ class MainActivity : FlutterActivity() {
                 FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
             }
 
-            val viewIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, mime)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                if (!isRemoteOrContent || urlOrPath.startsWith("content://", ignoreCase = true)) {
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                if (!pkg.isNullOrBlank()) {
-                    setPackage(pkg)
-                }
-            }
+            val grantRead = !isRemoteOrContent || urlOrPath.startsWith("content://", ignoreCase = true)
 
             if (pkg.isNullOrBlank()) {
+                val viewIntent = buildViewIntent(uri, mime, null, grantRead, title)
                 val chooser = Intent.createChooser(viewIntent, null).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 startActivity(chooser)
-            } else {
-                startActivity(viewIntent)
+                return "ok"
             }
-            "ok"
+
+            val mimeAttempts = buildList<String?> {
+                add(mime)
+                val inferred = inferMimeFromUrl(urlOrPath)
+                if (inferred != null && inferred != mime) {
+                    add(inferred)
+                }
+                add(null)
+            }
+
+            for (attemptMime in mimeAttempts) {
+                try {
+                    startActivity(buildViewIntent(uri, attemptMime, pkg, grantRead, title))
+                    return "ok"
+                } catch (_: ActivityNotFoundException) {
+                    // Try the next MIME / data-only fallback for this package.
+                }
+            }
+            "notFound"
         } catch (_: ActivityNotFoundException) {
             "notFound"
         } catch (_: Exception) {
